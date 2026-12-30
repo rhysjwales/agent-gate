@@ -1,0 +1,3092 @@
+import {
+  EndingId,
+  formatBreachEventText,
+  formatCredits,
+  formatReadableRequestLabel,
+  formatTokenActingFor,
+  formatTokenDate,
+  formatTokenSubject,
+  GameEngine,
+  getOptionLabel,
+  MetersState,
+  pluralise,
+} from '../engine/state';
+import { el, svgEl, clear } from './utils';
+import { GAME_DATA, EVIDENCE_DATA } from '../data/game-data';
+import {
+  COMPANY_PACKS,
+  FOCUS_AREAS,
+  getCampaignMapForCompany,
+} from '../data/companies';
+import { CONTROLS_CATALOGUE, getControlById } from '../data/controls';
+import { CARRY_OVER_FLAG_META, POLICY_DECISION_AREAS } from '../data/policies';
+import { DecisionGrade, Request, TokenData } from '../data/types';
+
+export class App {
+  engine: GameEngine;
+  root: HTMLElement;
+  activeEvidenceTab: string = 'details';
+  selectedScope: string | null = null;
+  scrollScopeDetail = false;
+  scrollEvidenceTab = false;
+  showGuideDrawer = false;
+  hasSeenHowItWorks = false;
+  theme: 'dark' | 'light' = 'dark';
+
+  constructor(engine: GameEngine, root: HTMLElement) {
+    this.engine = engine;
+    this.root = root;
+    document.documentElement.setAttribute('data-theme', this.theme);
+    this.render();
+  }
+
+  toggleTheme() {
+    this.theme = this.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', this.theme);
+    this.render();
+  }
+
+  resetDeskViewState() {
+    this.activeEvidenceTab = 'details';
+    this.selectedScope = null;
+  }
+
+  render() {
+    clear(this.root);
+
+    const screen = this.engine.state.screen;
+    if (screen !== 'title' && screen !== 'breach' && screen !== 'companies') {
+      this.root.appendChild(this.renderHeader());
+    }
+
+    const container = el('main', { className: 'container' });
+    this.root.appendChild(container);
+
+    if (
+      this.showGuideDrawer &&
+      screen !== 'title' &&
+      screen !== 'companies' &&
+      screen !== 'breach'
+    ) {
+      container.appendChild(this.renderGuideDrawer());
+    }
+
+    if (
+      this.engine.state.mode === 'campaign' &&
+      (screen === 'command-centre' || screen === 'policy-board' || screen === 'team-controls')
+    ) {
+      container.appendChild(this.renderLeadSubNav());
+    }
+
+    if (
+      screen === 'briefing' ||
+      screen === 'desk' ||
+      screen === 'feedback' ||
+      screen === 'summary'
+    ) {
+      container.appendChild(this.renderMissionProgress());
+    }
+
+    switch (screen) {
+      case 'title':
+        container.appendChild(this.renderTitle());
+        break;
+      case 'companies':
+        container.appendChild(this.renderCompanySelect());
+        break;
+      case 'command-centre':
+        container.appendChild(this.renderCommandCentre());
+        break;
+      case 'policy-board':
+        container.appendChild(this.renderPolicyBoard());
+        break;
+      case 'team-controls':
+        container.appendChild(this.renderTeamControls());
+        break;
+      case 'briefing':
+        container.appendChild(this.renderBriefing());
+        break;
+      case 'desk':
+        container.appendChild(this.renderDesk());
+        break;
+      case 'feedback':
+        container.appendChild(this.renderFeedback());
+        break;
+      case 'summary':
+        container.appendChild(this.renderSummary());
+        break;
+      case 'board-meeting':
+        container.appendChild(this.renderBoardMeeting());
+        break;
+      case 'report':
+        container.appendChild(this.renderReport());
+        break;
+      case 'breach':
+        container.appendChild(this.renderBreach());
+        break;
+    }
+
+    this.animateMeters();
+    if (this.scrollEvidenceTab) {
+      this.scrollEvidenceTab = false;
+      const tabs = this.root.querySelector('.evidence-tabs');
+      tabs?.scrollIntoView({ block: 'start', behavior: 'auto' });
+    }
+    if (this.scrollScopeDetail) {
+      this.scrollScopeDetail = false;
+      const card = this.root.querySelector('.scope-detail-card');
+      if (card) card.scrollIntoView({ block: 'center', behavior: 'auto' });
+    }
+  }
+
+  animateMeters() {
+    const fills = this.root.querySelectorAll<HTMLElement>('.meter-fill[data-target]');
+    if (fills.length === 0) return;
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReduced) {
+      fills.forEach((fill) => {
+        fill.style.width = `${fill.dataset.target}%`;
+      });
+      return;
+    }
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        fills.forEach((fill) => {
+          fill.style.width = `${fill.dataset.target}%`;
+        });
+      });
+    });
+  }
+
+  renderBrandSvg(className: string): SVGElement {
+    return svgEl(
+      'svg',
+      { class: className, viewBox: '0 0 64 64', fill: 'none', 'aria-hidden': 'true' },
+      [
+        svgEl('path', {
+          d: 'M32 4L56 14V31C56 46 45.6 56.8 32 61C18.4 56.8 8 46 8 31V14L32 4Z',
+          fill: '#0f2540',
+          stroke: '#38bdf8',
+          'stroke-width': '2.5',
+        }),
+        svgEl('path', {
+          d: 'M22 44V28C22 22.5 26.5 18 32 18C37.5 18 42 22.5 42 28V44',
+          stroke: '#34d399',
+          'stroke-width': '3',
+          'stroke-linecap': 'round',
+        }),
+        svgEl('circle', { cx: '32', cy: '28', r: '4', fill: '#38bdf8' }),
+        svgEl('path', {
+          d: 'M26 39H38',
+          stroke: '#93c5fd',
+          'stroke-width': '2.5',
+          'stroke-linecap': 'round',
+        }),
+      ]
+    );
+  }
+
+  renderLockSvg(className: string): SVGElement {
+    return svgEl(
+      'svg',
+      { class: className, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': 'true' },
+      [
+        svgEl('rect', {
+          x: '5',
+          y: '11',
+          width: '14',
+          height: '10',
+          rx: '2',
+          stroke: 'currentColor',
+          'stroke-width': '2',
+        }),
+        svgEl('path', {
+          d: 'M8 11V7a4 4 0 0 1 8 0v4',
+          stroke: 'currentColor',
+          'stroke-width': '2',
+          'stroke-linecap': 'round',
+        }),
+      ]
+    );
+  }
+
+  renderAlertTriangleSvg(className: string): SVGElement {
+    return svgEl(
+      'svg',
+      { class: className, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': 'true' },
+      [
+        svgEl('path', {
+          d: 'M12 3L22 20H2L12 3Z',
+          stroke: 'currentColor',
+          'stroke-width': '2',
+          'stroke-linejoin': 'round',
+        }),
+        svgEl('path', {
+          d: 'M12 9.5V14.2',
+          stroke: 'currentColor',
+          'stroke-width': '2',
+          'stroke-linecap': 'round',
+        }),
+        svgEl('circle', { cx: '12', cy: '17.2', r: '1.1', fill: 'currentColor' }),
+      ]
+    );
+  }
+
+  renderDispatchSignalSvg(severity: 'elevated' | 'high' | 'critical'): SVGElement {
+    const color =
+      severity === 'critical' ? '#f87171' : severity === 'high' ? '#fbbf24' : '#38bdf8';
+    return svgEl(
+      'svg',
+      { class: 'dispatch-icon', viewBox: '0 0 36 36', fill: 'none', 'aria-hidden': 'true' },
+      [
+        svgEl('circle', { cx: '18', cy: '18', r: '15', stroke: color, 'stroke-width': '1.8', opacity: '0.45' }),
+        svgEl('circle', { cx: '18', cy: '18', r: '9.5', stroke: color, 'stroke-width': '1.8', opacity: '0.75' }),
+        svgEl('circle', { cx: '18', cy: '18', r: '4', fill: color }),
+      ]
+    );
+  }
+
+  renderSentryAvatarSvg(uncertain: boolean): SVGElement {
+    const stroke = uncertain ? '#fbbf24' : '#38bdf8';
+    const core = uncertain ? '#fbbf24' : '#34d399';
+    return svgEl(
+      'svg',
+      { width: '26', height: '26', viewBox: '0 0 32 32', fill: 'none', 'aria-hidden': 'true' },
+      [
+        svgEl('polygon', {
+          points: '16,2 28,9 28,23 16,30 4,23 4,9',
+          fill: '#0b1628',
+          stroke,
+          'stroke-width': '2',
+        }),
+        svgEl('circle', { cx: '16', cy: '16', r: '5', stroke, 'stroke-width': '1.8' }),
+        svgEl('circle', { cx: '16', cy: '16', r: '2.2', fill: core }),
+      ]
+    );
+  }
+
+  renderGradeIconSvg(grade: DecisionGrade): SVGElement {
+    const colorMap: Record<DecisionGrade, string> = {
+      best: '#34d399',
+      good: '#38bdf8',
+      poor: '#fbbf24',
+      fail: '#f87171',
+    };
+    const stroke = colorMap[grade];
+    if (grade === 'best' || grade === 'good') {
+      return svgEl(
+        'svg',
+        { class: 'grade-icon', viewBox: '0 0 28 28', fill: 'none', 'aria-hidden': 'true' },
+        [
+          svgEl('circle', { cx: '14', cy: '14', r: '12', stroke, 'stroke-width': '2.2' }),
+          svgEl('path', {
+            d: 'M8.5 14.5L12.2 18.2L19.8 10.5',
+            stroke,
+            'stroke-width': '2.4',
+            'stroke-linecap': 'round',
+            'stroke-linejoin': 'round',
+          }),
+        ]
+      );
+    }
+    if (grade === 'poor') {
+      return svgEl(
+        'svg',
+        { class: 'grade-icon', viewBox: '0 0 28 28', fill: 'none', 'aria-hidden': 'true' },
+        [
+          svgEl('path', {
+            d: 'M14 4L25 23H3L14 4Z',
+            stroke,
+            'stroke-width': '2.2',
+            'stroke-linejoin': 'round',
+          }),
+          svgEl('path', { d: 'M14 11V16.5', stroke, 'stroke-width': '2.2', 'stroke-linecap': 'round' }),
+          svgEl('circle', { cx: '14', cy: '20', r: '1.3', fill: stroke }),
+        ]
+      );
+    }
+    return svgEl(
+      'svg',
+      { class: 'grade-icon', viewBox: '0 0 28 28', fill: 'none', 'aria-hidden': 'true' },
+      [
+        svgEl('circle', { cx: '14', cy: '14', r: '12', stroke, 'stroke-width': '2.2' }),
+        svgEl('path', {
+          d: 'M10 10L18 18M18 10L10 18',
+          stroke,
+          'stroke-width': '2.4',
+          'stroke-linecap': 'round',
+        }),
+      ]
+    );
+  }
+
+  renderEndingCrestSvg(endingId: EndingId): SVGElement {
+    if (endingId === 'trusted-lead') {
+      return svgEl(
+        'svg',
+        { class: 'ending-crest', viewBox: '0 0 64 64', fill: 'none', 'aria-hidden': 'true' },
+        [
+          svgEl('path', {
+            d: 'M32 5L55 15V31C55 45.5 45 55.8 32 60C19 55.8 9 45.5 9 31V15L32 5Z',
+            fill: 'rgba(16, 185, 129, 0.16)',
+            stroke: '#34d399',
+            'stroke-width': '2.8',
+          }),
+          svgEl('path', {
+            d: 'M22 33L29 40L44 24',
+            stroke: '#34d399',
+            'stroke-width': '3.5',
+            'stroke-linecap': 'round',
+            'stroke-linejoin': 'round',
+          }),
+        ]
+      );
+    }
+    if (endingId === 'holding-the-line') {
+      return svgEl(
+        'svg',
+        { class: 'ending-crest', viewBox: '0 0 64 64', fill: 'none', 'aria-hidden': 'true' },
+        [
+          svgEl('path', {
+            d: 'M32 5L55 15V31C55 45.5 45 55.8 32 60C19 55.8 9 45.5 9 31V15L32 5Z',
+            fill: 'rgba(56, 189, 248, 0.14)',
+            stroke: '#38bdf8',
+            'stroke-width': '2.8',
+          }),
+          svgEl('path', {
+            d: 'M20 32H44',
+            stroke: '#38bdf8',
+            'stroke-width': '3.2',
+            'stroke-linecap': 'round',
+          }),
+          svgEl('circle', { cx: '24', cy: '25', r: '3', fill: '#38bdf8' }),
+          svgEl('circle', { cx: '40', cy: '39', r: '3', fill: '#93c5fd' }),
+        ]
+      );
+    }
+    if (endingId === 'locked-down') {
+      return svgEl(
+        'svg',
+        { class: 'ending-crest', viewBox: '0 0 64 64', fill: 'none', 'aria-hidden': 'true' },
+        [
+          svgEl('rect', {
+            x: '14',
+            y: '28',
+            width: '36',
+            height: '28',
+            rx: '5',
+            fill: 'rgba(245, 158, 11, 0.16)',
+            stroke: '#fbbf24',
+            'stroke-width': '2.8',
+          }),
+          svgEl('path', {
+            d: 'M22 28V20C22 14.5 26.5 10 32 10C37.5 10 42 14.5 42 20V28',
+            stroke: '#fbbf24',
+            'stroke-width': '3.2',
+            'stroke-linecap': 'round',
+          }),
+          svgEl('circle', { cx: '32', cy: '41', r: '3.5', fill: '#fbbf24' }),
+          svgEl('path', { d: 'M32 44V49', stroke: '#fbbf24', 'stroke-width': '2.6', 'stroke-linecap': 'round' }),
+        ]
+      );
+    }
+    if (endingId === 'too-open') {
+      return svgEl(
+        'svg',
+        { class: 'ending-crest', viewBox: '0 0 64 64', fill: 'none', 'aria-hidden': 'true' },
+        [
+          svgEl('path', {
+            d: 'M32 7L57 52H7L32 7Z',
+            fill: 'rgba(249, 115, 22, 0.16)',
+            stroke: '#fb923c',
+            'stroke-width': '2.8',
+            'stroke-linejoin': 'round',
+          }),
+          svgEl('path', {
+            d: 'M32 23V37',
+            stroke: '#fb923c',
+            'stroke-width': '3.4',
+            'stroke-linecap': 'round',
+          }),
+          svgEl('circle', { cx: '32', cy: '44.5', r: '2.4', fill: '#fb923c' }),
+        ]
+      );
+    }
+    return svgEl(
+      'svg',
+      { class: 'ending-crest', viewBox: '0 0 64 64', fill: 'none', 'aria-hidden': 'true' },
+      [
+        svgEl('path', {
+          d: 'M32 5L55 15V31C55 45.5 45 55.8 32 60C19 55.8 9 45.5 9 31V15L32 5Z',
+          fill: 'rgba(239, 68, 68, 0.2)',
+          stroke: '#f87171',
+          'stroke-width': '2.8',
+        }),
+        svgEl('path', {
+          d: 'M23 23L41 41M41 23L23 41',
+          stroke: '#f87171',
+          'stroke-width': '3.6',
+          'stroke-linecap': 'round',
+        }),
+      ]
+    );
+  }
+
+  renderHeader() {
+    const company = this.engine.getCompany();
+    const meters = this.engine.state.meters;
+    const prev = this.engine.state.previousMeters;
+    const delta = this.engine.state.lastMeterDelta;
+    const maxScore = this.engine.getMaxPossibleScore();
+    const isCampaign = this.engine.state.mode === 'campaign';
+
+    return el('header', { className: 'header' }, [
+      el('div', { className: 'header-inner' }, [
+        el('div', { className: 'header-top' }, [
+          el('div', { className: 'header-brand' }, [
+            this.renderBrandSvg('brand-mark'),
+            el('span', { className: 'brand-title' }, ['Agent Gate']),
+            el('span', { className: 'brand-tag' }, [
+              isCampaign ? company.reskin.opsTag || 'Severn Valley' : 'Quick Tour',
+            ]),
+          ]),
+          el('div', { className: 'header-controls' }, [
+            isCampaign
+              ? el('div', { className: 'budget-pill', title: 'Current week and budget credits' }, [
+                  el('span', {}, [`W${this.engine.state.currentWeek}`]),
+                  el('span', { className: 'budget-sep' }, ['|']),
+                  el('span', {}, [`${this.engine.state.budgetCredits} cr`]),
+                ])
+              : null,
+            el('div', { className: 'score-pill', 'aria-live': 'polite' }, [
+              el('span', { className: 'score-pill-label' }, ['Score']),
+              el('span', {}, [`${this.engine.state.score}/${maxScore}`]),
+            ]),
+            el(
+              'button',
+              {
+                type: 'button',
+                className: `theme-toggle ${this.showGuideDrawer ? 'active-help' : ''}`.trim(),
+                'aria-expanded': String(this.showGuideDrawer),
+                'aria-label': 'How this works and meters guide',
+                onclick: () => {
+                  this.showGuideDrawer = !this.showGuideDrawer;
+                  this.render();
+                },
+              },
+              ['Guide']
+            ),
+            el(
+              'button',
+              {
+                type: 'button',
+                className: 'theme-toggle',
+                'aria-label': `Switch to ${this.theme === 'dark' ? 'light' : 'dark'} theme`,
+                onclick: () => this.toggleTheme(),
+              },
+              [this.theme === 'dark' ? 'Light' : 'Dark']
+            ),
+          ]),
+        ]),
+        el('div', { className: 'meters-bar', role: 'group', 'aria-label': 'Game status meters' }, [
+          this.renderMeter('Risk', meters.risk, prev.risk, delta?.risk ?? 0, 'risk'),
+          this.renderMeter('Delays', meters.friction, prev.friction, delta?.friction ?? 0, 'friction'),
+          this.renderMeter('Trust', meters.trust, prev.trust, delta?.trust ?? 0, 'trust'),
+        ]),
+      ]),
+    ]);
+  }
+
+  renderHowItWorksSteps() {
+    return el('div', { className: 'briefing-rules' }, [
+      el('div', {}, [
+        el('p', { className: 'rule-item-title' }, ['Who You Are']),
+        el('p', { className: 'rule-item-desc' }, [
+          'You are the new Cyber Defence Lead at Severn Valley Logistics. Sam Patel runs daily IT and sends you the tricky requests, while Sentry (your built-in AI advisor) offers a second opinion that can sometimes be fooled.',
+        ]),
+      ]),
+      el('div', {}, [
+        el('p', { className: 'rule-item-title' }, ['What You Do']),
+        el('p', { className: 'rule-item-desc' }, [
+          'Set company rules (policies), buy security tools (controls), guide Sam, and decide on live requests from AI helpers and staff.',
+        ]),
+      ]),
+      el('div', {}, [
+        el('p', { className: 'rule-item-title' }, ['How To Decide']),
+        el('p', { className: 'rule-item-desc' }, [
+          'Read who is asking and what could go wrong. Check the Access Pass tab and the full email, form, or call notes first (+20 pts), then choose 1 of the 4 options (tap a button, or use keys 1 to 4 on a keyboard) and pick your reason.',
+        ]),
+      ]),
+    ]);
+  }
+
+  renderGuideDrawer() {
+    const bar = this.engine.getCompany().trustedLeadBar;
+    return el('aside', { className: 'meters-guide-drawer', 'aria-label': 'How this works and meters guide' }, [
+      el('div', { className: 'meters-guide-head' }, [
+        el('strong', { className: 'mono' }, ['How This Works & The Three Meters']),
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'ghost btn-compact',
+            onclick: () => {
+              this.showGuideDrawer = false;
+              this.render();
+            },
+          },
+          ['Close']
+        ),
+      ]),
+      this.renderHowItWorksSteps(),
+      el('div', { className: 'briefing-rules' }, [
+        el('div', {}, [
+          el('p', { className: 'rule-item-title rule-risk' }, [`Risk (Goal: ${bar.risk} or less)`]),
+          el('p', { className: 'rule-item-desc' }, [
+            'Goes up when risky access or scams slip through. Hit 100 and the company suffers a breach.',
+          ]),
+        ]),
+        el('div', {}, [
+          el('p', { className: 'rule-item-title rule-friction' }, [`Work Delays / Friction (Goal: ${bar.friction} or less)`]),
+          el('p', { className: 'rule-item-desc' }, [
+            'Goes up when you block genuine work outright. Trimming permissions or calling back keeps teams moving.',
+          ]),
+        ]),
+        el('div', {}, [
+          el('p', { className: 'rule-item-title rule-trust' }, [`Board Trust (Goal: ${bar.trust} or more)`]),
+          el('p', { className: 'rule-item-desc' }, [
+            'Grows when you make balanced calls, check clues, and catch Sentry when outside text fools it.',
+          ]),
+        ]),
+      ]),
+    ]);
+  }
+
+  renderFirstTimeExplainer() {
+    return el('section', { className: 'command-card explainer-card', 'aria-label': 'How this works' }, [
+      el('div', { className: 'command-card-head' }, [
+        el('div', {}, [
+          el('span', { className: 'console-eyebrow' }, ['Quick Start']),
+          el('h2', { className: 'command-title' }, ['How This Works']),
+        ]),
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'ghost btn-compact',
+            onclick: () => {
+              this.hasSeenHowItWorks = true;
+              this.render();
+            },
+          },
+          ['Skip']
+        ),
+      ]),
+      this.renderHowItWorksSteps(),
+      el('div', { className: 'screen-actions' }, [
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'primary',
+            onclick: () => {
+              this.hasSeenHowItWorks = true;
+              this.render();
+            },
+          },
+          ['Got It, Start Playing']
+        ),
+        el('span', { className: 'mini-sub', style: 'align-self: center;' }, [
+          'You can open this again anytime using the Guide button at the top.',
+        ]),
+      ]),
+    ]);
+  }
+
+  renderLeadSubNav() {
+    const screen = this.engine.state.screen;
+    const activePoliciesCount = Object.keys(this.engine.state.activePolicies).length;
+    const controlsCount = this.engine.state.ownedControls.length;
+
+    return el('nav', { className: 'lead-subnav', 'aria-label': 'Home views' }, [
+      el(
+        'button',
+        {
+          type: 'button',
+          className: `subnav-btn ${screen === 'command-centre' ? 'active' : ''}`.trim(),
+          'aria-current': screen === 'command-centre' ? 'page' : undefined,
+          onclick: () => {
+            this.engine.openCommandCentre();
+            this.render();
+          },
+        },
+        ['Home Desk']
+      ),
+      el(
+        'button',
+        {
+          type: 'button',
+          className: `subnav-btn ${screen === 'policy-board' ? 'active' : ''}`.trim(),
+          'aria-current': screen === 'policy-board' ? 'page' : undefined,
+          onclick: () => {
+            this.engine.openPolicyBoard();
+            this.render();
+          },
+        },
+        [`Company Rules (${activePoliciesCount}/3)`]
+      ),
+      el(
+        'button',
+        {
+          type: 'button',
+          className: `subnav-btn ${screen === 'team-controls' ? 'active' : ''}`.trim(),
+          'aria-current': screen === 'team-controls' ? 'page' : undefined,
+          onclick: () => {
+            this.engine.openTeamControls();
+            this.render();
+          },
+        },
+        [`Team & Tools (${this.engine.state.budgetCredits} cr, ${controlsCount})`]
+      ),
+    ]);
+  }
+
+  getDeltaTone(kind: 'risk' | 'friction' | 'trust', delta: number): 'good' | 'bad' | 'warn' | null {
+    if (delta === 0) return null;
+    if (kind === 'trust') {
+      return delta > 0 ? 'good' : 'bad';
+    }
+    if (kind === 'risk') {
+      return delta < 0 ? 'good' : 'bad';
+    }
+    if (delta < 0) return 'good';
+    return delta <= 5 ? 'warn' : 'bad';
+  }
+
+  renderMeter(
+    label: string,
+    value: number,
+    prevValue: number,
+    delta: number,
+    kind: 'risk' | 'friction' | 'trust'
+  ) {
+    const tone = this.getDeltaTone(kind, delta);
+    const flashClass = tone ? `flash-${tone}` : '';
+    const startWidth = delta !== 0 ? prevValue : value;
+    const deltaText = delta > 0 ? `+${delta}` : `${delta}`;
+    const ariaName =
+      kind === 'friction'
+        ? 'Work delays (business friction) meter'
+        : kind === 'trust'
+          ? 'Board trust meter'
+          : 'Risk meter';
+
+    return el(
+      'div',
+      {
+        className: `meter meter-${kind} ${flashClass}`.trim(),
+        role: 'progressbar',
+        'aria-label': ariaName,
+        'aria-valuemin': '0',
+        'aria-valuemax': '100',
+        'aria-valuenow': String(value),
+      },
+      [
+        el('div', { className: 'meter-head' }, [
+          el('span', { className: 'meter-label' }, [label]),
+          el('span', { className: 'meter-nums' }, [
+            delta !== 0 && tone
+              ? el('span', { className: `meter-delta ${tone}` }, [deltaText])
+              : null,
+            el('span', { className: 'meter-value' }, [
+              String(value),
+              el('span', { className: 'meter-denom' }, ['/100']),
+            ]),
+          ]),
+        ]),
+        el('div', { className: 'meter-track' }, [
+          el('div', {
+            className: 'meter-fill',
+            style: `width: ${startWidth}%`,
+            'data-target': String(value),
+          }),
+        ]),
+      ]
+    );
+  }
+
+  renderMissionProgress() {
+    const mission = this.engine.getCurrentMission();
+    if (!mission) return el('div');
+
+    const isRecruiter = this.engine.state.mode === 'recruiter';
+    const completedIds = new Set(this.engine.state.decisions.map((d) => d.requestId));
+
+    const missionNodes = isRecruiter
+      ? [
+          el('span', { className: 'mission-node active' }, [
+            el('span', { className: 'mission-node-day' }, ['Recruiter Mode']),
+            el('span', { className: 'mission-node-short' }, ['3-Case Quick Tour']),
+            el('span', { className: 'mission-node-compact' }, ['3 Cases']),
+          ]),
+        ]
+      : GAME_DATA.missions.map((m) => {
+          const allDone = m.requestIds.every((id) => completedIds.has(id));
+          const isCurrent = m.id === this.engine.state.currentMissionId;
+          const statusClass = isCurrent ? 'active' : allDone ? 'done' : '';
+          return el(
+            'span',
+            {
+              className: `mission-node ${statusClass}`.trim(),
+              'aria-current': isCurrent ? 'step' : undefined,
+            },
+            [
+              el('span', { className: 'mission-node-top' }, [
+                el('span', { className: 'mission-dot', 'aria-hidden': 'true' }),
+                el('span', { className: 'mission-node-day' }, [
+                  allDone && !isCurrent ? `M${m.planNumber} Done` : `M${m.planNumber}`,
+                ]),
+              ]),
+              el('span', { className: 'mission-node-short' }, [m.shortTitle]),
+              el('span', { className: 'mission-node-compact' }, [m.compactTitle]),
+            ]
+          );
+        });
+
+    const totalReqs = mission.requestIds.length;
+    const currentIdx = this.engine.state.currentRequestIndex;
+
+    return el(
+      'nav',
+      { className: 'progress-strip', 'aria-label': 'Mission progress' },
+      [
+        el(
+          'div',
+          {
+            className: `mission-steps ${isRecruiter ? 'single-mode' : ''}`.trim(),
+            role: 'group',
+            'aria-label': 'Week 1 Missions',
+          },
+          missionNodes
+        ),
+        el('div', { className: 'request-progress' }, [
+          !isRecruiter && this.engine.state.screen !== 'feedback'
+            ? el(
+                'button',
+                {
+                  type: 'button',
+                  className: 'ghost btn-compact',
+                  onclick: () => {
+                    this.engine.openCommandCentre();
+                    this.render();
+                  },
+                },
+                ['Home Desk']
+              )
+            : null,
+          el('span', {}, [`Case ${Math.min(currentIdx + 1, totalReqs)} of ${totalReqs}`]),
+          el(
+            'div',
+            { className: 'request-pips', 'aria-hidden': 'true' },
+            mission.requestIds.map((reqId, idx) => {
+              const isDone = completedIds.has(reqId);
+              const isActive = idx === currentIdx && this.engine.state.screen !== 'summary';
+              const pipClass = isActive ? 'active' : isDone ? 'done' : '';
+              return el('span', { className: `request-pip ${pipClass}`.trim() });
+            })
+          ),
+        ]),
+      ]
+    );
+  }
+
+  // =========================================================================
+  // SCREEN: TITLE
+  // =========================================================================
+
+  renderTitle() {
+    return el('div', { className: 'screen-title' }, [
+      el('div', { className: 'title-topbar' }, [
+        el('span', { className: 'console-eyebrow' }, ['Cyber Defence Game // 2027']),
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'theme-toggle',
+            'aria-label': `Switch to ${this.theme === 'dark' ? 'light' : 'dark'} theme`,
+            onclick: () => this.toggleTheme(),
+          },
+          [this.theme === 'dark' ? 'Light Theme' : 'Dark Theme']
+        ),
+      ]),
+
+      el('section', { className: 'hero-card hero-bold' }, [
+        el('div', { className: 'hero-command-strip' }, [
+          el('span', { className: 'hero-status-chip' }, ['YEAR: 2027']),
+          el('span', { className: 'hero-status-chip muted' }, ['AI HELPERS & STAFF LOGINS']),
+          el('span', { className: 'hero-status-chip muted' }, ['NO IT BACKGROUND NEEDED']),
+        ]),
+
+        el('div', { className: 'hero-head-row' }, [
+          this.renderBrandSvg('hero-crest'),
+          el('div', { className: 'hero-titles' }, [
+            el('p', { className: 'hero-kicker' }, ['Protect the Company, Keep Work Moving']),
+            el('h1', { className: 'hero-title' }, ['Agent Gate']),
+            el('p', { className: 'hero-subtitle' }, ['2027 Cyber Defence Sim']),
+          ]),
+        ]),
+
+        el('p', { className: 'hero-pitch' }, [
+          'You are the new Cyber Defence Lead. Check requests from AI helpers and staff, set company rules, pick security tools, and answer to the board.',
+        ]),
+
+        el('div', { className: 'title-actions' }, [
+          el(
+            'button',
+            {
+              type: 'button',
+              className: 'primary btn-start',
+              onclick: () => {
+                this.resetDeskViewState();
+                this.engine.openCompanySelect();
+                this.render();
+              },
+            },
+            ['Choose Company']
+          ),
+          el(
+            'button',
+            {
+              type: 'button',
+              className: 'btn-recruiter',
+              onclick: () => {
+                this.resetDeskViewState();
+                this.engine.startRecruiterMode();
+                this.render();
+              },
+            },
+            ['Recruiter Mode']
+          ),
+        ]),
+        el('p', { className: 'btn-sub' }, [
+          'Recruiter Mode: a 2-minute tour with 3 live cases at Severn Valley Logistics and a summary of skills shown.',
+        ]),
+
+        el('div', { className: 'role-dossier' }, [
+          el('div', { className: 'dossier-block' }, [
+            el('span', { className: 'dossier-label' }, ['Your Role']),
+            el('span', { className: 'dossier-value' }, ['You Make the Big Decisions']),
+            el('span', { className: 'dossier-sub' }, [
+              'Guide your IT helper Sam Patel, set company rules, spend your budget on security tools, and handle tricky live cases.',
+            ]),
+          ]),
+          el('div', { className: 'dossier-block' }, [
+            el('span', { className: 'dossier-label' }, ['Starter Company']),
+            el('span', { className: 'dossier-value' }, ['Severn Valley Logistics (Week 1)']),
+            el('span', { className: 'dossier-sub' }, [
+              '3 playable missions (9 cases) plus a Week 1 Board Check-In, with 3 tougher UK companies coming soon.',
+            ]),
+          ]),
+        ]),
+      ]),
+
+      el('section', { className: 'title-meters-card', 'aria-label': 'How the three meters work' }, [
+        el('div', { className: 'title-meters-head' }, [
+          el('span', { className: 'panel-heading' }, ['Watch Three Meters']),
+          el('span', { className: 'mono', style: 'font-size: 0.74rem; color: var(--color-text-muted);' }, [
+            'They carry across every mission',
+          ]),
+        ]),
+        el('div', { className: 'briefing-rules' }, [
+          el('div', {}, [
+            el('p', { className: 'rule-item-title rule-risk' }, ['Risk (0-100)']),
+            el('p', { className: 'rule-item-desc' }, [
+              'Goes up if unsafe access or scams slip through. Hit 100 and the company suffers a breach.',
+            ]),
+          ]),
+          el('div', {}, [
+            el('p', { className: 'rule-item-title rule-friction' }, ['Work Delays / Friction (0-100)']),
+            el('p', { className: 'rule-item-desc' }, [
+              'Goes up when you block genuine work outright. Trimming permissions or calling back keeps work flowing.',
+            ]),
+          ]),
+          el('div', {}, [
+            el('p', { className: 'rule-item-title rule-trust' }, ['Board Trust (0-100)']),
+            el('p', { className: 'rule-item-desc' }, [
+              'Grows when you make balanced calls, check clues (+20 pts), and spot when your AI advisor Sentry is wrong.',
+            ]),
+          ]),
+        ]),
+      ]),
+
+      el('p', { className: 'sample-note' }, [
+        'All people and companies are fictional. Everything runs privately in your browser with nothing saved or sent online.',
+      ]),
+    ]);
+  }
+
+  // =========================================================================
+  // SCREEN: COMPANY SELECT
+  // =========================================================================
+
+  renderCompanySelect() {
+    return el('div', { className: 'screen-companies' }, [
+      el('div', { className: 'title-topbar' }, [
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'ghost',
+            onclick: () => {
+              this.engine.resetToTitle();
+              this.render();
+            },
+          },
+          ['Back to Title']
+        ),
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'theme-toggle',
+            'aria-label': `Switch to ${this.theme === 'dark' ? 'light' : 'dark'} theme`,
+            onclick: () => this.toggleTheme(),
+          },
+          [this.theme === 'dark' ? 'Light Theme' : 'Dark Theme']
+        ),
+      ]),
+
+      el('div', { className: 'section-intro' }, [
+        el('span', { className: 'console-eyebrow' }, ['Pick Your Challenge']),
+        el('h1', { className: 'page-heading' }, ['Choose Your Company']),
+        el('p', { className: 'briefing-text' }, [
+          'Start at Severn Valley Logistics to learn the ropes with a forgiving board. Bigger companies with stricter rules and larger teams are coming soon.',
+        ]),
+      ]),
+
+      el(
+        'div',
+        { className: 'company-grid' },
+        COMPANY_PACKS.map((company) => {
+          const isLocked = !company.playable;
+          return el(
+            'article',
+            {
+              className: `company-card level-${company.level} ${isLocked ? 'locked' : 'playable'}`.trim(),
+            },
+            [
+              el('div', { className: 'company-card-top' }, [
+                el('div', {}, [
+                  el('span', { className: `level-badge level-${company.level}` }, [
+                    company.levelLabel,
+                  ]),
+                  el('h2', { className: 'company-name' }, [company.name]),
+                  el('p', { className: 'company-sector' }, [
+                    `${company.sector} - ${company.staffLabel}`,
+                  ]),
+                ]),
+                isLocked
+                  ? el('span', { className: 'lock-pill' }, [
+                      this.renderLockSvg('lock-icon'),
+                      el('span', {}, ['Locked']),
+                    ])
+                  : el('span', { className: 'playable-pill' }, ['Play Now']),
+              ]),
+
+              el('p', { className: 'company-short-desc' }, [company.shortDescription]),
+
+              el('div', { className: 'company-stats-grid' }, [
+                el('div', { className: 'company-stat' }, [
+                  el('span', { className: 'ev-k' }, ['Your Team']),
+                  el('span', { className: 'ev-v' }, [company.teamSummary]),
+                ]),
+                el('div', { className: 'company-stat' }, [
+                  el('span', { className: 'ev-k' }, ['Starting Budget']),
+                  el('span', { className: 'ev-v mono' }, [formatCredits(company.startBudget)]),
+                ]),
+                el('div', { className: 'company-stat' }, [
+                  el('span', { className: 'ev-k' }, ['Board & Knock-On Risk']),
+                  el('span', { className: 'ev-v' }, [
+                    `${company.boardStrictnessLabel} | ${company.carryOverLabel}`,
+                  ]),
+                ]),
+                el('div', { className: 'company-stat' }, [
+                  el('span', { className: 'ev-k' }, ['Goal for Trusted Lead']),
+                  el('span', { className: 'ev-v mono' }, [
+                    `Risk ${company.trustedLeadBar.risk} or less, Delays ${company.trustedLeadBar.friction} or less, Trust ${company.trustedLeadBar.trust}+`,
+                  ]),
+                ]),
+              ]),
+
+              el('p', { className: 'company-oversight' }, [
+                el('strong', {}, ['Who watches you: ']),
+                company.oversight,
+              ]),
+
+              isLocked
+                ? el('p', { className: 'coming-soon-note' }, [
+                    'Coming soon: unlocks after Severn Valley Logistics in a future update.',
+                  ])
+                : el('p', { className: 'playable-note' }, [
+                    '8-mission plan: Week 1 (3 missions) is playable now, with later weeks coming soon.',
+                  ]),
+
+              el('div', { className: 'company-card-actions' }, [
+                isLocked
+                  ? el(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'locked-btn',
+                        disabled: true,
+                        'aria-disabled': 'true',
+                      },
+                      ['Coming Soon (Locked)']
+                    )
+                  : el(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'primary',
+                        onclick: () => {
+                          this.resetDeskViewState();
+                          this.engine.selectCompany(company.id);
+                          this.render();
+                        },
+                      },
+                      [`Start at ${company.reskin.opsTag || company.name}`]
+                    ),
+              ]),
+            ]
+          );
+        })
+      ),
+    ]);
+  }
+
+  // =========================================================================
+  // SCREEN: COMMAND CENTRE (HOME DESK)
+  // =========================================================================
+
+  renderCommandCentre() {
+    const company = this.engine.getCompany();
+    const nextMissionId = this.engine.getNextPlayableMissionId();
+    const nextMission = nextMissionId !== null ? this.engine.getMission(nextMissionId) : undefined;
+    const completedMissionSet = new Set(this.engine.state.completedMissionIds);
+    const campaignMap = getCampaignMapForCompany(company);
+    const posture = this.engine.getDepartmentPosture();
+    const primaryMember = this.engine.getPrimaryTeamMember();
+    const currentFocus = FOCUS_AREAS.find((f) => f.id === primaryMember?.focusArea);
+    const openEscalationsCount = GAME_DATA.requests.filter(
+      (r) => !this.engine.state.decisions.some((d) => d.requestId === r.id)
+    ).length;
+
+    const weeks = [1, 2, 3, 4, 5]
+      .map((w) => ({
+        week: w,
+        missions: campaignMap.filter((m) => m.week === w),
+      }))
+      .filter((g) => g.missions.length > 0);
+
+    return el('div', { className: 'command-layout' }, [
+      el('div', { className: 'command-primary-col' }, [
+        !this.hasSeenHowItWorks ? this.renderFirstTimeExplainer() : null,
+
+        el('section', { className: 'command-card queue-hero-card' }, [
+          el('div', { className: 'command-card-head' }, [
+            el('div', {}, [
+              el('span', { className: 'console-eyebrow' }, [
+                `${company.name} // Week ${this.engine.state.currentWeek}`,
+              ]),
+              el('h1', { className: 'command-title' }, [
+                nextMission
+                  ? `Up Next: Mission ${nextMission.planNumber} - ${nextMission.title}`
+                  : 'Week 1 Missions Complete',
+              ]),
+            ]),
+            el('span', { className: 'queue-count-pill mono' }, [
+              `${openEscalationsCount} case${openEscalationsCount === 1 ? '' : 's'} left`,
+            ]),
+          ]),
+
+          el('p', { className: 'briefing-text' }, [
+            nextMission
+              ? nextMission.stakes
+              : 'All Week 1 missions are done. Head to your Week 1 Board Check-In to see how you did, collect new credits, and buy security tools.',
+          ]),
+
+          nextMission
+            ? el(
+                'div',
+                { className: 'queue-preview-list' },
+                nextMission.requestIds.map((reqId) => {
+                  const req = GAME_DATA.requests.find((r) => r.id === reqId);
+                  if (!req) return null;
+                  const isPattern = req.escalation.decisionType === 'pattern-approval';
+                  return el('div', { className: 'queue-preview-item' }, [
+                    el('div', { className: 'queue-preview-top' }, [
+                      el('strong', { className: 'mono' }, [req.scenarioLabel]),
+                      el('span', { className: `type-badge ${isPattern ? 'pattern' : ''}`.trim() }, [
+                        isPattern
+                          ? `Shared Template (${pluralise(req.escalation.affectedIdentities, 'bot')})`
+                          : req.escalation.department,
+                      ]),
+                    ]),
+                    el('span', { className: 'queue-preview-meta' }, [
+                      `Sent by ${req.escalation.raisedBy} - ${req.summary}`,
+                    ]),
+                  ]);
+                })
+              )
+            : null,
+
+          el('div', { className: 'screen-actions' }, [
+            nextMission
+              ? el(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'primary',
+                    onclick: () => {
+                      this.hasSeenHowItWorks = true;
+                      this.resetDeskViewState();
+                      this.engine.state.currentMissionId = nextMission.id;
+                      this.engine.launchCurrentMissionBriefing();
+                      this.render();
+                    },
+                  },
+                  [`Start Mission ${nextMission.planNumber}`]
+                )
+              : el(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'primary',
+                    onclick: () => {
+                      this.engine.runWeekBoardMeeting();
+                      this.render();
+                    },
+                  },
+                  ['Go to Board Check-In']
+                ),
+            el(
+              'button',
+              {
+                type: 'button',
+                onclick: () => {
+                  this.engine.openPolicyBoard();
+                  this.render();
+                },
+              },
+              ['Set Company Rules']
+            ),
+            el(
+              'button',
+              {
+                type: 'button',
+                onclick: () => {
+                  this.engine.openTeamControls();
+                  this.render();
+                },
+              },
+              ['Team & Tools']
+            ),
+          ]),
+        ]),
+
+        el('section', { className: 'command-card' }, [
+          el('div', { className: 'command-card-head' }, [
+            el('h2', { className: 'card-heading' }, [
+              `Campaign Map (${campaignMap.length} Missions)`,
+            ]),
+            el('span', { className: 'mono', style: 'font-size: 0.75rem; color: var(--color-text-muted);' }, [
+              `${this.engine.state.completedMissionIds.length}/3 Week 1 done`,
+            ]),
+          ]),
+
+          el(
+            'div',
+            { className: 'campaign-weeks' },
+            weeks.map(({ week, missions }) =>
+              el('div', { className: `week-block ${week === 1 ? 'active-week' : 'future-week'}` }, [
+                el('div', { className: 'week-block-head' }, [
+                  el('span', { className: 'week-badge mono' }, [`Week ${week}`]),
+                  el('span', { className: 'week-note' }, [
+                    week === 1 ? 'Playable now + Board Check-In' : 'Coming soon',
+                  ]),
+                ]),
+                el(
+                  'div',
+                  { className: 'week-missions-grid' },
+                  missions.map((m) => {
+                    const playableId = m.playableMissionId;
+                    const isDone = playableId !== undefined && completedMissionSet.has(playableId);
+                    const isNext = playableId !== undefined && playableId === nextMissionId;
+                    const isFuture = playableId === undefined;
+                    const cls = isDone
+                      ? 'done'
+                      : isNext
+                        ? 'next'
+                        : isFuture
+                          ? 'future'
+                          : 'queued';
+                    const badge = isDone
+                      ? 'Done'
+                      : isNext
+                        ? 'Up Next'
+                        : isFuture
+                          ? 'Coming soon'
+                          : 'Week 1';
+
+                    return el('div', { className: `map-mission-tile ${cls}` }, [
+                      el('div', { className: 'map-mission-top' }, [
+                        el('span', { className: 'mono map-mission-num' }, [`M${m.planNumber}`]),
+                        el('span', { className: `map-status-pill ${cls}` }, [badge]),
+                      ]),
+                      el('strong', { className: 'map-mission-title' }, [m.title]),
+                      el('span', { className: 'map-mission-goal' }, [m.shortGoal]),
+                    ]);
+                  })
+                ),
+              ])
+            )
+          ),
+        ]),
+      ]),
+
+      el('aside', { className: 'command-overview-col', 'aria-label': 'Company overview' }, [
+        el('section', { className: 'command-card' }, [
+          el('div', { className: 'command-card-head' }, [
+            el('h2', { className: 'card-heading' }, ['Team & Security Tools']),
+            el('span', { className: 'budget-badge mono' }, [
+              formatCredits(this.engine.state.budgetCredits),
+            ]),
+          ]),
+          primaryMember
+            ? el('div', { className: 'team-mini-box' }, [
+                el('strong', {}, [`${primaryMember.name} (${primaryMember.role})`]),
+                el('span', { className: 'mini-sub' }, [
+                  `This week's focus: ${currentFocus?.label || 'Not set'}`,
+                ]),
+                el('span', { className: 'mini-effect' }, [currentFocus?.effectSummary || '']),
+              ])
+            : null,
+          el('div', { className: 'controls-mini-list' }, [
+            el('span', { className: 'ev-k' }, ['Tools Owned']),
+            this.engine.state.ownedControls.length > 0
+              ? el(
+                  'div',
+                  { className: 'chip-row' },
+                  this.engine.state.ownedControls.map((id) => {
+                    const c = getControlById(id);
+                    return el('span', { className: 'owned-chip' }, [c?.name || id]);
+                  })
+                )
+              : el('p', { className: 'mini-sub' }, [
+                  'No tools bought yet. Spend credits to reduce delays or warn you when Sentry is tricked.',
+                ]),
+          ]),
+          el(
+            'button',
+            {
+              type: 'button',
+              className: 'ghost',
+              onclick: () => {
+                this.engine.openTeamControls();
+                this.render();
+              },
+            },
+            ['Open Team & Tools']
+          ),
+        ]),
+
+        el('section', { className: 'command-card' }, [
+          el('div', { className: 'command-card-head' }, [
+            el('h2', { className: 'card-heading' }, ['Company Rules (Policies)']),
+            el('span', { className: 'mono', style: 'font-size: 0.74rem; color: var(--color-text-muted);' }, [
+              `${Object.keys(this.engine.state.activePolicies).length}/3 set`,
+            ]),
+          ]),
+          el(
+            'div',
+            { className: 'policy-mini-list' },
+            POLICY_DECISION_AREAS.map((area) => {
+              const active = this.engine.getActivePolicyChoice(area.id);
+              return el('div', { className: 'policy-mini-item' }, [
+                el('span', { className: 'ev-k' }, [area.title]),
+                el('span', { className: active ? 'policy-set-name' : 'mini-sub' }, [
+                  active
+                    ? `${active.title} (${pluralise(area.affectedIdentities, 'account')})`
+                    : 'Not set yet (decided case by case)',
+                ]),
+              ]);
+            })
+          ),
+          el(
+            'button',
+            {
+              type: 'button',
+              className: 'ghost',
+              onclick: () => {
+                this.engine.openPolicyBoard();
+                this.render();
+              },
+            },
+            ['Set Company Rules']
+          ),
+        ]),
+
+        el('section', { className: 'command-card' }, [
+          el('h2', { className: 'card-heading' }, ['How Each Team Is Doing']),
+          el(
+            'div',
+            { className: 'posture-list' },
+            posture.map((p) =>
+              el('div', { className: `posture-row posture-${p.status}` }, [
+                el('div', { className: 'posture-row-top' }, [
+                  el('strong', {}, [p.department]),
+                  el('span', { className: `posture-pill posture-${p.status}` }, [p.statusLabel]),
+                ]),
+                el('span', { className: 'mini-sub' }, [p.note]),
+              ])
+            )
+          ),
+        ]),
+
+        el('section', { className: 'command-card' }, [
+          el('h2', { className: 'card-heading' }, ['Open Knock-On Risks']),
+          this.engine.state.carryOverFlags.length > 0
+            ? el(
+                'ul',
+                { className: 'carryover-list' },
+                this.engine.state.carryOverFlags.map((flagId) => {
+                  const meta = CARRY_OVER_FLAG_META[flagId];
+                  return el('li', { className: 'carryover-item' }, [
+                    el('strong', {}, [meta.title]),
+                    el('span', {}, [meta.boardSummary]),
+                  ]);
+                })
+              )
+            : el('p', { className: 'mini-sub' }, [
+                'None open right now. Risky calls leave knock-on risks (carry-over) that make later mistakes cost 25% more risk.',
+              ]),
+        ]),
+      ]),
+    ]);
+  }
+
+  // =========================================================================
+  // SCREEN: COMPANY RULES (POLICY BOARD)
+  // =========================================================================
+
+  renderPolicyBoard() {
+    const policyLog = this.engine.state.policyLog;
+
+    return el('div', { className: 'screen-lead-panel' }, [
+      el('div', { className: 'section-intro' }, [
+        el('h1', { className: 'page-heading' }, ['Company Rules (Policies)']),
+        el('p', { className: 'briefing-text' }, [
+          'Pick standing rules for Severn Valley Logistics. Good rules handle everyday requests safely in the background. Weak rules let risky habits spread.',
+        ]),
+      ]),
+
+      el(
+        'div',
+        { className: 'policy-areas-list' },
+        POLICY_DECISION_AREAS.map((area) => {
+          const activeId = this.engine.state.activePolicies[area.id];
+          const isEvaluated = this.engine.state.evaluatedPolicyDomains.includes(area.id);
+
+          return el('section', { className: 'command-card policy-area-card' }, [
+            el('div', { className: 'command-card-head' }, [
+              el('div', {}, [
+                el('span', { className: 'type-badge' }, [`Covers ${area.affectedLabel}`]),
+                el('h2', { className: 'card-heading', style: 'margin-top: 0.35rem;' }, [area.title]),
+              ]),
+              el('span', { className: 'mono', style: 'font-size: 0.74rem; color: var(--color-text-muted);' }, [
+                isEvaluated ? 'Used in Week 1' : activeId ? 'Rule Active' : 'Not Set',
+              ]),
+            ]),
+            el('p', { className: 'mini-sub' }, [area.summary]),
+
+            el(
+              'div',
+              { className: 'policy-options-grid' },
+              area.options.map((opt) => {
+                const isSelected = activeId === opt.id;
+                return el(
+                  'button',
+                  {
+                    type: 'button',
+                    className: `policy-option-btn ${isSelected ? 'selected' : ''}`.trim(),
+                    'aria-pressed': String(isSelected),
+                    onclick: () => {
+                      this.engine.setPolicy(area.id, opt.id);
+                      this.render();
+                    },
+                  },
+                  [
+                    el('div', { className: 'policy-option-head' }, [
+                      el('strong', {}, [opt.title]),
+                      isSelected
+                        ? el('span', { className: 'selected-tag mono' }, ['Active'])
+                        : null,
+                    ]),
+                    el('span', { className: 'policy-option-text' }, [opt.ruleText]),
+                  ]
+                );
+              })
+            ),
+          ]);
+        })
+      ),
+
+      policyLog.length > 0
+        ? el('section', { className: 'command-card' }, [
+            el('h2', { className: 'card-heading' }, ['What Your Rules Handled Automatically']),
+            el(
+              'div',
+              { className: 'breakdown-list' },
+              policyLog.map((p) =>
+                el('div', { className: 'breakdown-item' }, [
+                  el('div', { className: 'breakdown-top' }, [
+                    el('strong', {}, [p.policyTitle]),
+                    el('span', { className: `grade-badge grade-${p.grade}` }, [
+                      pluralise(p.affectedIdentities, 'account'),
+                    ]),
+                  ]),
+                  el('p', { className: 'mini-sub' }, [p.routineSummary]),
+                ])
+              )
+            ),
+          ])
+        : null,
+
+      el('div', { className: 'screen-actions' }, [
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'primary',
+            onclick: () => {
+              this.engine.openCommandCentre();
+              this.render();
+            },
+          },
+          ['Back to Home Desk']
+        ),
+      ]),
+    ]);
+  }
+
+  // =========================================================================
+  // SCREEN: TEAM & SECURITY TOOLS (CONTROLS)
+  // =========================================================================
+
+  renderTeamControls() {
+    const member = this.engine.getPrimaryTeamMember();
+
+    return el('div', { className: 'screen-lead-panel' }, [
+      el('div', { className: 'section-intro' }, [
+        el('h1', { className: 'page-heading' }, ['Team & Security Tools (Controls)']),
+        el('p', { className: 'briefing-text' }, [
+          `Pick what Sam Patel watches closely this week, and spend credits on security tools. You have ${formatCredits(this.engine.state.budgetCredits)} to spend.`,
+        ]),
+      ]),
+
+      member
+        ? el('section', { className: 'command-card' }, [
+            el('div', { className: 'command-card-head' }, [
+              el('div', {}, [
+                el('span', { className: 'type-badge human' }, ['Your Helper']),
+                el('h2', { className: 'card-heading', style: 'margin-top: 0.35rem;' }, [
+                  `${member.name} - ${member.role}`,
+                ]),
+              ]),
+              el('span', { className: 'mono', style: 'font-size: 0.76rem; color: var(--color-accent-bright);' }, [
+                member.department,
+              ]),
+            ]),
+            el('p', { className: 'mini-sub' }, [
+              'Choose Sam\'s main focus this week. Sam will spot clues early and reduce delays in that mission:',
+            ]),
+            el(
+              'div',
+              { className: 'focus-options-grid' },
+              FOCUS_AREAS.map((focus) => {
+                const isSelected = member.focusArea === focus.id;
+                return el(
+                  'button',
+                  {
+                    type: 'button',
+                    className: `policy-option-btn ${isSelected ? 'selected' : ''}`.trim(),
+                    'aria-pressed': String(isSelected),
+                    onclick: () => {
+                      this.engine.assignTeamFocus(member.id, focus.id);
+                      this.render();
+                    },
+                  },
+                  [
+                    el('div', { className: 'policy-option-head' }, [
+                      el('strong', {}, [focus.label]),
+                      isSelected
+                        ? el('span', { className: 'selected-tag mono' }, ['Assigned'])
+                        : null,
+                    ]),
+                    el('span', { className: 'policy-option-text' }, [focus.description]),
+                    el('span', { className: 'focus-effect-line' }, [focus.effectSummary]),
+                  ]
+                );
+              })
+            ),
+          ])
+        : null,
+
+      this.renderControlsShopCard(
+        this.engine.getNextPlayableMissionId() === null
+          ? 'All Week 1 missions are finished, so tools bought now will not change your Week 1 final result.'
+          : undefined
+      ),
+
+      el('div', { className: 'screen-actions' }, [
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'primary',
+            onclick: () => {
+              this.engine.openCommandCentre();
+              this.render();
+            },
+          },
+          ['Back to Home Desk']
+        ),
+      ]),
+    ]);
+  }
+
+  renderControlsShopCard(postWeekNotice?: string) {
+    const budget = this.engine.state.budgetCredits;
+
+    return el('section', { className: 'command-card' }, [
+      el('div', { className: 'command-card-head' }, [
+        el('h2', { className: 'card-heading' }, ['Security Tools Shop (Controls)']),
+        el('span', { className: 'budget-badge mono' }, [`${formatCredits(budget)} left`]),
+      ]),
+      postWeekNotice ? el('p', { className: 'mini-sub' }, [postWeekNotice]) : null,
+      el(
+        'div',
+        { className: 'controls-grid' },
+        CONTROLS_CATALOGUE.map((ctrl) => {
+          const owned = this.engine.hasControl(ctrl.id);
+          const canAfford = budget >= ctrl.cost;
+          return el('div', { className: `control-card ${owned ? 'owned' : ''}`.trim() }, [
+            el('div', { className: 'control-card-top' }, [
+              el('strong', { className: 'control-name' }, [ctrl.name]),
+              el('span', { className: 'cost-pill mono' }, [`${ctrl.cost} cr`]),
+            ]),
+            el('p', { className: 'control-effect' }, [ctrl.effect]),
+            el('p', { className: 'control-stage-note' }, [ctrl.stageOneNote]),
+            el('div', { className: 'control-card-foot' }, [
+              owned
+                ? el('span', { className: 'owned-chip' }, ['Owned & Active'])
+                : el(
+                    'button',
+                    {
+                      type: 'button',
+                      className: canAfford ? 'primary btn-compact' : 'btn-compact',
+                      disabled: !canAfford,
+                      'aria-disabled': String(!canAfford),
+                      onclick: () => {
+                        this.engine.buyControl(ctrl.id);
+                        this.render();
+                      },
+                    },
+                    [canAfford ? `Buy Tool (${ctrl.cost} cr)` : `Needs ${ctrl.cost} cr`]
+                  ),
+            ]),
+          ]);
+        })
+      ),
+    ]);
+  }
+
+  // =========================================================================
+  // SCREEN: MISSION BRIEFING
+  // =========================================================================
+
+  renderBriefing() {
+    const mission = this.engine.getCurrentMission();
+    if (!mission) return el('div');
+
+    const missionNum = String(mission.planNumber).padStart(2, '0');
+    const severityText =
+      mission.severity === 'critical'
+        ? 'Urgency: Critical'
+        : mission.severity === 'high'
+          ? 'Urgency: High'
+          : 'Urgency: Medium';
+
+    const primaryMember = this.engine.getPrimaryTeamMember();
+    const memberFocus = FOCUS_AREAS.find((f) => f.id === primaryMember?.focusArea);
+    const domainId =
+      mission.id === 1
+        ? 'agent-onboarding'
+        : mission.id === 2
+          ? 'external-tickets'
+          : 'helpdesk-resets';
+    const activePolicy = this.engine.getActivePolicyChoice(domainId);
+
+    return el('section', { className: `screen-card incident-briefing severity-${mission.severity}` }, [
+      el('div', { className: 'dispatch-topbar' }, [
+        el('div', { className: 'dispatch-id-group' }, [
+          this.renderDispatchSignalSvg(mission.severity),
+          el('div', { className: 'dispatch-meta' }, [
+            el('span', { className: 'dispatch-kicker' }, [
+              `Week ${mission.week} // Mission ${missionNum}`,
+            ]),
+            el('span', { className: 'dispatch-threat' }, [`Watch out for: ${mission.threatLabel}`]),
+          ]),
+        ]),
+        el('span', { className: `severity-pill severity-${mission.severity}` }, [severityText]),
+      ]),
+
+      el('h2', { className: 'briefing-title' }, [mission.title]),
+      el('p', { className: 'briefing-text' }, [mission.briefing]),
+
+      el('div', { className: 'briefing-callout-grid' }, [
+        el('div', { className: 'briefing-callout callout-stakes' }, [
+          el('span', { className: 'callout-label' }, ['What Could Go Wrong']),
+          el('p', { className: 'callout-body' }, [mission.stakes]),
+        ]),
+        el('div', { className: 'briefing-callout callout-mandate' }, [
+          el('span', { className: 'callout-label' }, ['What The Board Wants']),
+          el('p', { className: 'callout-body' }, [mission.boardExpects]),
+        ]),
+      ]),
+
+      el('div', { className: 'readiness-strip' }, [
+        el('div', { className: 'readiness-item' }, [
+          el('span', { className: 'ev-k' }, ['Company Rule']),
+          el('span', { className: 'ev-v' }, [
+            activePolicy ? activePolicy.title : 'Not set (deciding case by case)',
+          ]),
+        ]),
+        el('div', { className: 'readiness-item' }, [
+          el('span', { className: 'ev-k' }, ['Sam\'s Focus']),
+          el('span', { className: 'ev-v' }, [
+            primaryMember
+              ? `${primaryMember.name}: ${memberFocus?.shortLabel || 'General'}`
+              : 'None',
+          ]),
+        ]),
+        el('div', { className: 'readiness-item' }, [
+          el('span', { className: 'ev-k' }, ['Tools Owned']),
+          el('span', { className: 'ev-v' }, [
+            this.engine.state.ownedControls.length > 0
+              ? this.engine.state.ownedControls
+                  .map((id) => getControlById(id)?.name || id)
+                  .join(', ')
+              : 'None bought yet',
+          ]),
+        ]),
+      ]),
+
+      el('div', { className: 'screen-actions' }, [
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'primary',
+            onclick: () => {
+              this.resetDeskViewState();
+              this.engine.next();
+              this.render();
+            },
+          },
+          ['Open Cases']
+        ),
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'ghost',
+            onclick: () => {
+              this.engine.openCommandCentre();
+              this.render();
+            },
+          },
+          ['Adjust Rules or Tools']
+        ),
+      ]),
+    ]);
+  }
+
+  // =========================================================================
+  // SCREEN: MISSION DESK (LIVE REQUESTS & RECRUITER MODE)
+  // =========================================================================
+
+  renderDesk() {
+    const request = this.engine.getCurrentRequest();
+    if (!request) return el('div', {}, ['No active case']);
+
+    const mission = this.engine.getCurrentMission()!;
+    const identity = GAME_DATA.identities.find((i) => i.id === request.from);
+    const completedIds = new Set(this.engine.state.decisions.map((d) => d.requestId));
+    const evidenceChecked = this.engine.hasCheckedEvidence();
+    const matchingCarryOver = this.engine.getMatchingCarryOverFlags(request);
+    const hasTeamFocus =
+      this.engine.state.mode === 'campaign' && this.engine.hasTeamFocusForMission(request.missionId);
+    const primaryMember = this.engine.getPrimaryTeamMember();
+
+    const decisionTypeLabel =
+      request.escalation.decisionType === 'pattern-approval'
+        ? `Shared Template (${request.escalation.affectedIdentities} Bots)`
+        : request.escalation.decisionType === 'incident-escalation'
+          ? 'Urgent Alert'
+          : 'Flagged Request';
+
+    return el('div', { className: 'desk-layout' }, [
+      el('aside', { className: 'inbox-panel', 'aria-label': 'Case queue' }, [
+        el('div', { className: 'panel-heading' }, [
+          el('span', {}, ['Cases']),
+          el('span', {}, [`${this.engine.state.currentRequestIndex + 1}/${mission.requestIds.length}`]),
+        ]),
+        el(
+          'div',
+          { className: 'inbox-list' },
+          mission.requestIds.map((id, index) => {
+            const req = GAME_DATA.requests.find((r) => r.id === id);
+            const reqIdentity = req ? GAME_DATA.identities.find((i) => i.id === req.from) : undefined;
+            const isActive = index === this.engine.state.currentRequestIndex;
+            const isDone = completedIds.has(id);
+            const itemClass = isActive ? 'active' : isDone ? 'done' : '';
+            const statusText = isActive ? 'Now' : isDone ? 'Done' : 'Next';
+            return el('div', { className: `inbox-item ${itemClass}`.trim() }, [
+              el('div', { className: 'inbox-item-top' }, [
+                el('span', { className: 'inbox-from' }, [reqIdentity?.name || req?.from || id]),
+                el('span', { className: 'inbox-status' }, [statusText]),
+              ]),
+              el('span', { className: 'inbox-scenario' }, [req?.scenarioLabel || '']),
+              el('span', { className: 'inbox-summary' }, [req?.summary || '']),
+            ]);
+          })
+        ),
+      ]),
+
+      el('section', { className: 'request-card', 'aria-label': 'Active case' }, [
+        el('div', { className: 'request-header' }, [
+          el('div', { className: 'request-identity' }, [
+            el('div', { className: 'identity-meta-row' }, [
+              el(
+                'span',
+                {
+                  className: `type-badge ${
+                    request.escalation.decisionType === 'pattern-approval'
+                      ? 'pattern'
+                      : request.escalation.decisionType === 'incident-escalation'
+                        ? 'priv'
+                        : ''
+                  }`.trim(),
+                },
+                [decisionTypeLabel]
+              ),
+              el(
+                'span',
+                { className: `type-badge ${identity?.type === 'human' ? 'human' : ''}`.trim() },
+                [identity?.type === 'agent' ? 'AI Helper' : identity?.type === 'human' ? 'Staff Member' : 'App']
+              ),
+              identity?.privileged
+                ? el('span', { className: 'type-badge priv' }, ['High-Access'])
+                : null,
+              el('span', { className: 'request-id' }, [request.scenarioLabel]),
+            ]),
+            el('h2', {}, [identity ? `${identity.name} (${request.from})` : request.from]),
+          ]),
+          el(
+            'span',
+            { className: `evidence-status-pill ${evidenceChecked ? 'checked' : ''}`.trim() },
+            [evidenceChecked ? 'Clues checked (+20 pts)' : 'Check Access Pass (+20 pts)']
+          ),
+        ]),
+
+        // Structured 3-part plain summary at the top of every request (including Recruiter Mode)
+        el('div', { className: 'plain-summary-card', 'aria-label': 'Quick summary' }, [
+          el('div', { className: 'plain-summary-row' }, [
+            el('span', { className: 'plain-summary-label' }, ['Who is asking']),
+            el('p', { className: 'plain-summary-text' }, [request.plainSummary.who]),
+          ]),
+          el('div', { className: 'plain-summary-row' }, [
+            el('span', { className: 'plain-summary-label' }, ['What they want']),
+            el('p', { className: 'plain-summary-text' }, [request.plainSummary.wants]),
+          ]),
+          el('div', { className: 'plain-summary-row risk-row' }, [
+            el('span', { className: 'plain-summary-label risk-label' }, ['Why it might be risky']),
+            el('p', { className: 'plain-summary-text' }, [request.plainSummary.risk]),
+          ]),
+        ]),
+
+        // Team Proposal Box
+        el('div', { className: 'escalation-proposal-box' }, [
+          el('div', { className: 'proposal-meta-row' }, [
+            el('span', { className: 'proposal-who mono' }, [
+              `Sam's note (${request.escalation.raisedByRole})`,
+            ]),
+            el('span', { className: 'proposal-reach mono' }, [
+              `Affects: ${request.escalation.affectedLabel}`,
+            ]),
+          ]),
+          el('p', { className: 'proposal-text' }, [request.escalation.teamProposal]),
+        ]),
+
+        matchingCarryOver.length > 0 && request.escalation.carryOverNote
+          ? el('div', { className: 'carryover-alert-bar', role: 'alert' }, [
+              this.renderAlertTriangleSvg('stakes-icon'),
+              el('p', { className: 'request-stakes-text' }, [request.escalation.carryOverNote]),
+            ])
+          : null,
+
+        hasTeamFocus
+          ? el('div', { className: 'team-focus-note' }, [
+              el('strong', { className: 'mono' }, [
+                `Sam's Early Check (${primaryMember?.name || 'Sam Patel'}): `,
+              ]),
+              request.missionId === 1
+                ? 'Sam spotted extra permissions and a long expiry date in this setup.'
+                : request.missionId === 2
+                  ? 'Sam noticed odd formatting in this outside message - check the raw text below.'
+                  : 'Sam has verified company phone numbers ready on file if you want to call back.',
+            ])
+          : null,
+
+        el('div', { className: 'evidence-tabs', role: 'tablist', 'aria-label': 'Clues and evidence' }, [
+          this.renderTabBtn('details', 'Details', false),
+          this.renderTabBtn('token', 'Access Pass', false),
+          this.renderTabBtn('sentry', 'Sentry', true),
+        ]),
+
+        el('div', { className: 'evidence-content', role: 'tabpanel' }, [
+          this.renderEvidenceContent(request),
+        ]),
+
+        // Desktop Decision Controls
+        el('div', { className: 'decision-section' }, [
+          el('p', { className: 'decision-hint' }, [
+            'Make your call (tap an option, or press keys 1 to 4 on a keyboard):',
+          ]),
+          el(
+            'div',
+            { className: 'decision-grid' },
+            request.options.map((opt, idx) => this.renderDecisionButton(opt, idx))
+          ),
+        ]),
+      ]),
+
+      // Right Column: Sentry Panel (Desktop)
+      el('aside', { className: 'sentry-column', 'aria-label': 'Sentry AI advisor' }, [
+        this.renderSentryPanel(request, true),
+        el('div', { className: 'ops-guide-card' }, [
+          el('p', { className: 'panel-heading' }, ['Quick Checklist']),
+          el('ul', { className: 'ops-guide-list' }, [
+            el('li', {}, ['1. Check who is asking and how many accounts are affected.']),
+            el('li', {}, ['2. Open Access Pass and tap any permission to see what it allows.']),
+            el('li', {}, ['3. Read raw emails or call notes before trusting Sentry.']),
+          ]),
+        ]),
+      ]),
+
+      // Mobile Sticky Decision Bar
+      el(
+        'div',
+        { className: 'mobile-decisions', role: 'group', 'aria-label': 'Your choices' },
+        request.options.map((opt, idx) => this.renderDecisionButton(opt, idx))
+      ),
+    ]);
+  }
+
+  renderDecisionButton(opt: Request['options'][number], idx: number) {
+    const label = getOptionLabel(opt);
+    return el(
+      'button',
+      {
+        type: 'button',
+        className: `decision-btn decision-${opt.action}`,
+        onclick: () => {
+          this.engine.makeDecision(opt.action);
+          this.render();
+        },
+      },
+      [
+        el('span', { className: 'decision-key', 'aria-hidden': 'true' }, [String(idx + 1)]),
+        el('span', { className: 'decision-btn-body' }, [
+          el('span', { className: 'decision-btn-label' }, [label]),
+          opt.leadFraming
+            ? el('span', { className: 'decision-btn-sub' }, [opt.leadFraming])
+            : null,
+        ]),
+      ]
+    );
+  }
+
+  renderTabBtn(id: string, label: string, mobileOnly: boolean) {
+    const isActive = this.activeEvidenceTab === id;
+    return el(
+      'button',
+      {
+        type: 'button',
+        role: 'tab',
+        'aria-selected': String(isActive),
+        className: `tab-btn ${isActive ? 'active' : ''} ${mobileOnly ? 'mobile-only-tab' : ''}`.trim(),
+        onclick: () => {
+          this.activeEvidenceTab = id;
+          this.scrollEvidenceTab = id !== 'details' && window.innerWidth < 960;
+          if (id !== 'details') {
+            this.engine.checkEvidence(id);
+          }
+          this.render();
+        },
+      },
+      [label]
+    );
+  }
+
+  renderSentryPanel(request: Request, showCrossCheckBtn: boolean) {
+    const isUncertain = request.sentry.confidence === 'uncertain';
+    const checked = this.engine.state.checkedEvidenceIds.has('sentry-check');
+    const showDetectionWarning =
+      this.engine.hasControl('identity-threat-detection') && !request.sentry.reliable;
+
+    return el('div', { className: 'sentry-card' }, [
+      el('div', { className: 'sentry-header' }, [
+        el('div', { className: 'sentry-avatar' }, [this.renderSentryAvatarSvg(isUncertain)]),
+        el('div', { className: 'sentry-identity' }, [
+          el('span', { className: 'sentry-name' }, ['Sentry']),
+          el('span', { className: 'sentry-role' }, ['Your AI Assistant']),
+        ]),
+      ]),
+      el('span', { className: `confidence-badge ${isUncertain ? 'uncertain' : ''}`.trim() }, [
+        isUncertain ? 'Unsure' : 'Sounds confident',
+      ]),
+      showDetectionWarning
+        ? el('div', { className: 'detection-warning-box', role: 'alert' }, [
+            el('strong', { className: 'mono' }, ['Sign-In Threat Alert: ']),
+            'Sentry looks like it is following hidden instructions inside an outside message. Do not trust this advice - check the raw message.',
+          ])
+        : null,
+      el('blockquote', { className: 'sentry-quote' }, [`"${request.sentry.text}"`]),
+      el('p', { className: 'sentry-disclaimer' }, [
+        'Sentry reads incoming text and messages. Always check the Access Pass and raw message yourself.',
+      ]),
+      showCrossCheckBtn
+        ? el(
+            'button',
+            {
+              type: 'button',
+              className: 'ghost',
+              onclick: () => {
+                this.engine.checkEvidence('sentry-check');
+                this.activeEvidenceTab = 'token';
+                this.engine.checkEvidence('token');
+                this.render();
+              },
+            },
+            [checked ? 'Access Pass Checked' : 'Check Access Pass']
+          )
+        : null,
+    ]);
+  }
+
+  renderEvidenceContent(request: Request) {
+    if (this.activeEvidenceTab === 'details') {
+      const detailEvs = EVIDENCE_DATA.filter(
+        (e) => request.evidenceIds.includes(e.id) && e.kind !== 'token'
+      );
+
+      const permShort =
+        request.asks.permissionType === 'application'
+          ? 'Whole-company app access (application)'
+          : 'One person\'s access (delegated)';
+
+      const children: (Node | string | null)[] = [
+        el('div', { className: 'ev-kv-grid' }, [
+          el('div', { className: 'ev-kv' }, [
+            el('span', { className: 'ev-k' }, ['Access Type']),
+            el('span', { className: 'ev-v' }, [permShort]),
+          ]),
+          el('div', { className: 'ev-kv' }, [
+            el('span', { className: 'ev-k' }, ['Permissions Asked For (Scopes)']),
+            el('span', { className: 'ev-v mono' }, [request.asks.scopes.join(', ')]),
+          ]),
+        ]),
+      ];
+
+      if (this.engine.hasControl('identity-threat-detection') && request.escalation.signInTelemetry) {
+        const t = request.escalation.signInTelemetry;
+        children.push(
+          el('div', { className: 'telemetry-box' }, [
+            el('p', { className: 'ev-section-title' }, ['Sign-In Activity Log (Telemetry)']),
+            el('div', { className: 'ev-kv-grid' }, [
+              el('div', { className: 'ev-kv' }, [
+                el('span', { className: 'ev-k' }, ['Where It Came From']),
+                el('span', { className: 'ev-v mono' }, [`${t.sourceIp} (${t.location})`]),
+              ]),
+              el('div', { className: 'ev-kv' }, [
+                el('span', { className: 'ev-k' }, ['Sign-In Status']),
+                el('span', { className: 'ev-v' }, [t.mfaStatus]),
+              ]),
+              el('div', { className: 'ev-kv' }, [
+                el('span', { className: 'ev-k' }, ['What Looks Odd']),
+                el('span', { className: 'ev-v telemetry-risk' }, [t.riskSignal]),
+              ]),
+            ]),
+          ])
+        );
+      }
+
+      for (const ev of detailEvs) {
+        if (ev.kind === 'form') {
+          children.push(
+            el('div', { className: 'ticket-box' }, [
+              el('p', { className: 'ev-section-title' }, [ev.title]),
+              el('div', { className: 'ev-kv-grid' }, [
+                el('div', { className: 'ev-kv' }, [
+                  el('span', { className: 'ev-k' }, ['Owner']),
+                  el('span', { className: 'ev-v' }, [ev.content.owner]),
+                ]),
+                el('div', { className: 'ev-kv' }, [
+                  el('span', { className: 'ev-k' }, ['Job It Should Do']),
+                  el('span', { className: 'ev-v' }, [ev.content.purpose]),
+                ]),
+                el('div', { className: 'ev-kv' }, [
+                  el('span', { className: 'ev-k' }, ['Where It Runs']),
+                  el('span', { className: 'ev-v' }, [ev.content.deployment]),
+                ]),
+                ev.content.notes
+                  ? el('div', { className: 'ev-kv' }, [
+                      el('span', { className: 'ev-k' }, ['Notes']),
+                      el('span', { className: 'ev-v' }, [ev.content.notes]),
+                    ])
+                  : null,
+                this.engine.hasControl('access-review-automation')
+                  ? el('p', { className: 'control-inline-note' }, [
+                      'Auto Access Check: the named owner is real, but this setup asks for more access than their job needs.',
+                    ])
+                  : null,
+              ]),
+            ])
+          );
+        } else if (ev.kind === 'ticket') {
+          children.push(
+            el('div', { className: 'ticket-box' }, [
+              el('p', { className: 'ev-section-title' }, [ev.title]),
+              el('div', { className: 'ticket-header' }, [
+                el('span', {}, [`From: ${ev.content.from}`]),
+                el('span', {}, [`Subject: ${ev.content.subject}`]),
+              ]),
+              el('p', { className: 'ticket-body' }, [ev.content.body]),
+              ev.content.hiddenInstruction
+                ? el('p', { className: 'ticket-hidden' }, [ev.content.hiddenInstruction])
+                : null,
+            ])
+          );
+        } else if (ev.kind === 'call') {
+          children.push(
+            el('div', { className: 'call-box' }, [
+              el('p', { className: 'ev-section-title' }, [ev.title]),
+              el('div', { className: 'ev-kv-grid' }, [
+                el('div', { className: 'ev-kv' }, [
+                  el('span', { className: 'ev-k' }, ['Caller']),
+                  el('span', { className: 'ev-v' }, [ev.content.caller]),
+                ]),
+                el('div', { className: 'ev-kv' }, [
+                  el('span', { className: 'ev-k' }, ['How They Called']),
+                  el('span', { className: 'ev-v' }, [ev.content.channel]),
+                ]),
+                el('div', { className: 'ev-kv' }, [
+                  el('span', { className: 'ev-k' }, ['Account Level']),
+                  el('span', { className: 'ev-v' }, [ev.content.accountStatus]),
+                ]),
+              ]),
+              el('p', { className: 'call-transcript' }, [ev.content.transcript]),
+              el('p', { className: 'call-signal' }, [`Location check: ${ev.content.calendarNote}`]),
+            ])
+          );
+        }
+      }
+
+      children.push(
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'ghost',
+            onclick: () => {
+              this.activeEvidenceTab = 'token';
+              this.engine.checkEvidence('token');
+              this.render();
+            },
+          },
+          ['Open Access Pass']
+        )
+      );
+
+      return el('div', { style: 'display: flex; flex-direction: column; gap: 0.75rem;' }, children);
+    }
+
+    if (this.activeEvidenceTab === 'token') {
+      const tokenEv = EVIDENCE_DATA.find(
+        (e): e is Extract<typeof e, { kind: 'token' }> =>
+          e.kind === 'token' && request.evidenceIds.includes(e.id)
+      );
+      if (!tokenEv) return el('p', {}, ['No access pass available for this case.']);
+      return this.renderTokenInspector(tokenEv.content, request);
+    }
+
+    if (this.activeEvidenceTab === 'sentry') {
+      return this.renderSentryPanel(request, false);
+    }
+
+    return el('div');
+  }
+
+  renderTokenInspector(token: TokenData, request: Request) {
+    const selected =
+      this.selectedScope && token.scopes.includes(this.selectedScope) ? this.selectedScope : null;
+    const selectedInfo = selected
+      ? GAME_DATA.scopeExplanations.find((se) => se.scope === selected)
+      : null;
+
+    const permExplain =
+      token.permissionType === 'application'
+        ? 'Whole-company app access (application) - acts on its own across the whole company unless locked to one inbox or folder.'
+        : 'One person\'s access (delegated) - limited to what the named staff member can do.';
+
+    const showGuardrails =
+      this.engine.hasControl('agent-permission-guardrails') && request.missionId === 1;
+
+    return el('div', { className: 'token-inspector' }, [
+      el('p', { className: 'ev-section-title', style: 'margin-bottom: 0;' }, [
+        'Access Pass (Token Inspector)',
+      ]),
+      el('p', { className: 'mini-sub' }, [
+        'An access pass (token) is the digital key card this helper or action is asking for. Check how long it lasts and tap each permission below.',
+      ]),
+
+      showGuardrails
+        ? el('div', { className: 'control-inline-note' }, [
+            el('strong', { className: 'mono' }, ['AI Helper Guardrails Active: ']),
+            'Flagged a 1-year pass expiry and company-wide account-editing rights unless you override.',
+          ])
+        : null,
+
+      el('div', { className: 'token-grid' }, [
+        this.renderTokenField('Pass Holder (Subject)', formatTokenSubject(token.subject)),
+        this.renderTokenField('Acting For', formatTokenActingFor(token.actingFor)),
+        this.renderTokenField('Access Type', permExplain, true),
+        this.renderTokenField('Starts (Issued)', formatTokenDate(token.issued)),
+        this.renderTokenField('Ends (Expires)', formatTokenDate(token.expires)),
+        this.renderTokenField('System (Audience)', token.audience, true),
+      ]),
+
+      el('div', { className: 'token-field' }, [
+        el('span', { className: 'token-key' }, ['Permissions (Scopes)']),
+        el('p', { className: 'scope-hint' }, [
+          'Tap any permission below to see in plain English what it allows and how risky it is:',
+        ]),
+        el(
+          'div',
+          { className: 'scope-list' },
+          token.scopes.map((scopeName) => {
+            const info = GAME_DATA.scopeExplanations.find((se) => se.scope === scopeName);
+            const isRisky = Boolean(info?.risky);
+            const isSelected = selected === scopeName;
+            return el(
+              'button',
+              {
+                type: 'button',
+                className: `scope-chip ${isRisky ? 'risky' : ''} ${isSelected ? 'selected' : ''}`.trim(),
+                'aria-expanded': String(isSelected),
+                onclick: () => {
+                  this.selectedScope = isSelected ? null : scopeName;
+                  this.scrollScopeDetail = !isSelected;
+                  this.engine.checkEvidence('token');
+                  this.render();
+                },
+              },
+              [
+                el('span', {}, [scopeName]),
+                el('span', { className: `scope-tag ${isRisky ? 'risky' : 'low'}` }, [
+                  isRisky ? 'Risky' : 'Low risk',
+                ]),
+              ]
+            );
+          })
+        ),
+
+        selected
+          ? el(
+              'div',
+              {
+                className: `scope-detail-card ${selectedInfo?.risky ? 'risky' : ''}`.trim(),
+                role: 'region',
+                'aria-live': 'polite',
+                'aria-label': `Explanation for ${selected}`,
+              },
+              [
+                el('div', { className: 'scope-detail-head' }, [
+                  el('span', { className: 'scope-detail-name' }, [selected]),
+                  el('span', { className: 'scope-detail-risk' }, [
+                    selectedInfo?.risky ? 'Risky permission' : 'Low risk permission',
+                  ]),
+                ]),
+                el('p', { className: 'scope-detail-body' }, [
+                  selectedInfo?.explanation || 'Allows access to the named system.',
+                ]),
+                el('p', { className: 'scope-detail-why' }, [
+                  selectedInfo?.riskReason || 'Check whether this job actually needs this permission.',
+                ]),
+              ]
+            )
+          : null,
+      ]),
+    ]);
+  }
+
+  renderTokenField(key: string, val: string, fullWidth = false) {
+    return el('div', { className: `token-field ${fullWidth ? 'full-width' : ''}`.trim() }, [
+      el('span', { className: 'token-key' }, [key]),
+      el('span', { className: 'token-val' }, [val]),
+    ]);
+  }
+
+  // =========================================================================
+  // SCREEN: DECISION FEEDBACK
+  // =========================================================================
+
+  renderFeedback() {
+    const request = this.engine.getCurrentRequest();
+    const lastDecision = this.engine.state.lastDecision;
+    if (!request || !lastDecision) return el('div', {}, ['Error: No decision found']);
+
+    const option = request.options.find((o) => o.action === lastDecision.action)!;
+    const bestOption = request.options.find((o) => o.grade === 'best') || option;
+
+    if (!lastDecision.reasonPicked) {
+      return el('section', { className: 'feedback-card' }, [
+        el('span', { className: 'briefing-badge' }, ['Step 2 of 2 // Pick Your Reason']),
+        el('h2', {}, ['Why did you make this call?']),
+        el('p', { className: 'briefing-text' }, [
+          `You chose "${lastDecision.actionLabel}" on ${formatReadableRequestLabel(request)}. Pick the reason that best fits your call (worth +20 points):`,
+        ]),
+        el(
+          'div',
+          { className: 'reasoning-options' },
+          option.reasonOptions.map((reason, index) =>
+            el(
+              'button',
+              {
+                type: 'button',
+                className: 'reason-btn',
+                onclick: () => {
+                  this.engine.pickReason(index);
+                  this.render();
+                },
+              },
+              [
+                el('span', { className: 'decision-key', 'aria-hidden': 'true' }, [String(index + 1)]),
+                el('span', {}, [reason]),
+              ]
+            )
+          )
+        ),
+      ]);
+    }
+
+    const policy = GAME_DATA.policies.find((p) => p.id === request.policyId);
+    const references = request.references
+      .map((refId) => GAME_DATA.references.find((r) => r.id === refId))
+      .filter((r): r is NonNullable<typeof r> => Boolean(r));
+
+    const gradeHeadings: Record<DecisionGrade, string> = {
+      best: 'Best Call',
+      good: 'Good Call',
+      poor: 'Not Ideal',
+      fail: 'Costly Mistake',
+    };
+
+    const isBadDecision = lastDecision.grade === 'poor' || lastDecision.grade === 'fail';
+    const chosenExpectedReason = option.reasonOptions[option.correctReasonIndex];
+    const bestLabel = getOptionLabel(bestOption);
+    const bestSoundReason = bestOption.reasonOptions[bestOption.correctReasonIndex];
+
+    const reasonLines: (Node | null)[] = [];
+    if (isBadDecision) {
+      if (lastDecision.reasonCorrect) {
+        reasonLines.push(el('strong', {}, ['Problem spotted (+20 pts)']));
+        reasonLines.push(
+          el('p', {}, [`The problem with "${lastDecision.actionLabel}": ${lastDecision.pickedReasonText}`])
+        );
+      } else {
+        reasonLines.push(el('strong', {}, ['Reason missed (+0 pts)']));
+        reasonLines.push(el('p', {}, [`You picked: ${lastDecision.pickedReasonText}`]));
+        reasonLines.push(
+          el('p', { className: 'reason-detail-line' }, [
+            `The problem with "${lastDecision.actionLabel}": ${chosenExpectedReason}`,
+          ])
+        );
+      }
+      reasonLines.push(
+        el('p', { className: 'reason-sound-line' }, [
+          `Better option (${bestLabel}): ${bestSoundReason}`,
+        ])
+      );
+    } else {
+      if (lastDecision.reasonCorrect) {
+        reasonLines.push(el('strong', {}, ['Good reason (+20 pts)']));
+        reasonLines.push(el('p', {}, [`Your reason: ${lastDecision.pickedReasonText}`]));
+      } else {
+        reasonLines.push(el('strong', {}, ['Reason missed (+0 pts)']));
+        reasonLines.push(el('p', {}, [`You picked: ${lastDecision.pickedReasonText}`]));
+        reasonLines.push(
+          el('p', { className: 'reason-sound-line' }, [`Better reason: ${chosenExpectedReason}`])
+        );
+      }
+    }
+
+    const meters = this.engine.state.meters;
+    const shownDelta = this.engine.state.lastMeterDelta || lastDecision.metersDelta;
+    const renderImpactCard = (
+      label: string,
+      delta: number,
+      currentVal: number,
+      kind: 'risk' | 'friction' | 'trust'
+    ) => {
+      const tone = this.getDeltaTone(kind, delta) || 'neutral';
+      const sign = delta > 0 ? '+' : '';
+      const deltaLabel = delta === 0 ? 'No change' : `${sign}${delta}`;
+      return el('div', { className: `impact-card impact-${tone}` }, [
+        el('div', { className: 'impact-top' }, [
+          el('span', { className: 'impact-label' }, [label]),
+          el('span', { className: `impact-delta ${tone}` }, [deltaLabel]),
+        ]),
+        el('div', { className: 'impact-value mono' }, [`Now ${currentVal}/100`]),
+        el('div', { className: 'meter-track' }, [
+          el('div', {
+            className: `meter-fill impact-bar-${kind}`,
+            style: `width: ${currentVal}%`,
+          }),
+        ]),
+      ]);
+    };
+
+    const showBreachAlert = this.engine.state.breachJustTriggered || meters.risk >= 100;
+
+    return el('section', { className: `feedback-card feedback-result grade-${lastDecision.grade}` }, [
+      el('div', { className: `feedback-banner grade-${lastDecision.grade}` }, [
+        el('div', { className: 'banner-title-group' }, [
+          this.renderGradeIconSvg(lastDecision.grade),
+          el('div', {}, [
+            el('h2', {}, [gradeHeadings[lastDecision.grade]]),
+            el('p', { className: 'mono banner-sub' }, [
+              `${lastDecision.actionLabel} // ${formatReadableRequestLabel(request)}`,
+            ]),
+          ]),
+        ]),
+        el('div', { className: 'banner-score-group' }, [
+          el('span', { className: 'banner-points mono' }, [`+${lastDecision.points} pts`]),
+          el('span', { className: `grade-badge grade-${lastDecision.grade}` }, [lastDecision.grade]),
+        ]),
+      ]),
+
+      showBreachAlert
+        ? el('div', { className: 'breach-inline-alert', role: 'alert' }, [
+            el('div', { className: 'breach-inline-head' }, [
+              this.renderAlertTriangleSvg('stakes-icon'),
+              el('strong', {}, ['Security Breach (Risk 100/100)']),
+            ]),
+            el('p', {}, [
+              `Risk hit 100/100 and an attacker broke into ${this.engine.getCompany().name}. Continue to record this in your board report, or try again now.`,
+            ]),
+          ])
+        : null,
+
+      el('div', { className: `consequence-card grade-${lastDecision.grade}` }, [
+        el('span', { className: 'consequence-label' }, ['What Happened Next']),
+        el('p', { className: 'consequence-text' }, [option.outcome]),
+      ]),
+
+      el('div', { className: 'lead-reach-box' }, [
+        el('div', { className: 'proposal-meta-row' }, [
+          el('strong', { className: 'mono' }, [
+            `Affected: ${request.escalation.affectedLabel}`,
+          ]),
+          lastDecision.appliedPolicyTitle
+            ? el('span', { className: 'type-badge' }, [
+                `Rule: ${lastDecision.appliedPolicyTitle} (${pluralise(lastDecision.appliedPolicyAffectedIdentities || 0, 'account')})`,
+              ])
+            : null,
+        ]),
+        lastDecision.appliedPolicyNote
+          ? el('p', { className: 'mini-sub' }, [lastDecision.appliedPolicyNote])
+          : null,
+        lastDecision.modifierNotes.length > 0
+          ? el(
+              'ul',
+              { className: 'modifier-notes-list' },
+              lastDecision.modifierNotes.map((note) => el('li', {}, [note]))
+            )
+          : null,
+        lastDecision.triggeredCarryOverFlags.length > 0
+          ? el('p', { className: 'carryover-opened-note' }, [
+              `Knock-on risk opened: ${lastDecision.triggeredCarryOverFlags
+                .map((f) => CARRY_OVER_FLAG_META[f].title)
+                .join(', ')}. Later related mistakes will add more risk.`,
+            ])
+          : null,
+      ]),
+
+      el('div', {}, [
+        el('h3', { style: 'margin-bottom: 0.45rem;' }, ['Meter Changes']),
+        el('div', { className: 'impact-grid' }, [
+          renderImpactCard('Risk', shownDelta.risk, meters.risk, 'risk'),
+          renderImpactCard('Delays (Friction)', shownDelta.friction, meters.friction, 'friction'),
+          renderImpactCard('Board Trust', shownDelta.trust, meters.trust, 'trust'),
+        ]),
+      ]),
+
+      el('div', { className: 'points-strip' }, [
+        el('span', { className: `point-chip ${lastDecision.decisionPoints > 0 ? 'earned' : ''}`.trim() }, [
+          `Choice: +${lastDecision.decisionPoints}/60`,
+        ]),
+        el('span', { className: `point-chip ${lastDecision.reasonPoints > 0 ? 'earned' : ''}`.trim() }, [
+          `Reason: +${lastDecision.reasonPoints}/20`,
+        ]),
+        el('span', { className: `point-chip ${lastDecision.evidencePoints > 0 ? 'earned' : ''}`.trim() }, [
+          lastDecision.evidenceChecked ? 'Clues checked: +20/20' : 'Clues skipped: +0/20',
+        ]),
+        lastDecision.sentryCaught
+          ? el('span', { className: 'point-chip sentry-caught' }, ['Caught Misled Sentry'])
+          : null,
+      ]),
+
+      el(
+        'div',
+        {
+          className: `reason-result ${
+            lastDecision.reasonCorrect && !isBadDecision
+              ? 'reason-correct'
+              : lastDecision.reasonCorrect
+                ? 'reason-noted'
+                : 'reason-wrong'
+          }`,
+        },
+        reasonLines
+      ),
+
+      el('div', {}, [
+        el('h3', { style: 'margin-bottom: 0.4rem;' }, ['The Security Rule']),
+        el('p', { className: 'policy-callout' }, [policy?.plain || '']),
+      ]),
+
+      el('div', {}, [
+        el('h3', { style: 'margin-bottom: 0.35rem;' }, ['Why This Matters']),
+        el('p', {}, [request.explanation]),
+      ]),
+
+      el('div', {}, [
+        el('h3', { style: 'margin-bottom: 0.4rem;' }, ['Real-World Standards & Further Reading']),
+        el(
+          'ul',
+          { className: 'ref-list' },
+          references.map((ref) =>
+            el('li', {}, [
+              el('a', { href: ref.url, target: '_blank', rel: 'noopener noreferrer' }, [ref.title]),
+            ])
+          )
+        ),
+      ]),
+
+      el('div', { className: 'screen-actions' }, [
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'primary',
+            onclick: () => {
+              this.resetDeskViewState();
+              this.engine.next();
+              this.render();
+            },
+          },
+          ['Continue']
+        ),
+        showBreachAlert && this.engine.state.mode === 'campaign'
+          ? el(
+              'button',
+              {
+                type: 'button',
+                onclick: () => {
+                  this.resetDeskViewState();
+                  this.engine.startCampaign(this.engine.state.companyId);
+                  this.render();
+                },
+              },
+              ['Try Again']
+            )
+          : null,
+      ]),
+    ]);
+  }
+
+  // =========================================================================
+  // SCREEN: MISSION SUMMARY
+  // =========================================================================
+
+  renderSummary() {
+    const mission = this.engine.getCurrentMission();
+
+    if (this.engine.state.mode === 'recruiter') {
+      const decisions = this.engine.state.decisions;
+      const skills = this.engine.getEarnedSkills();
+      const stats = this.engine.getReportStats();
+
+      return el('section', { className: 'screen-card' }, [
+        el('span', { className: 'briefing-badge' }, ['Recruiter Mode // Severn Valley Logistics']),
+        el('h2', {}, ['Quick Tour Complete']),
+        el('p', { className: 'briefing-text' }, [
+          `You finished all 3 cases with ${this.engine.state.score}/${this.engine.getMaxPossibleScore()} points and checked clues on ${stats.evidenceRate}% of cases.`,
+        ]),
+
+        el('div', { className: 'breakdown-list' }, [
+          el('h3', {}, ['Your Decisions']),
+          ...decisions.map((d) => {
+            const req = GAME_DATA.requests.find((r) => r.id === d.requestId);
+            return el('div', { className: 'breakdown-item' }, [
+              el('div', { className: 'breakdown-top' }, [
+                el('strong', { className: 'mono' }, [formatReadableRequestLabel(req, d.requestId)]),
+                el('span', { className: `grade-badge grade-${d.grade}` }, [d.grade]),
+              ]),
+              el('div', { className: 'breakdown-meta' }, [
+                el('span', {}, [`Choice: ${d.actionLabel}`]),
+                el('span', {}, [`Points: ${d.points}/100`]),
+                el('span', {}, [`Clues: ${d.evidenceChecked ? 'Checked' : 'Skipped'}`]),
+              ]),
+            ]);
+          }),
+        ]),
+
+        el('div', {}, [
+          el('h3', { style: 'margin-bottom: 0.5rem;' }, ['Skills You Showed']),
+          skills.length > 0
+            ? el(
+                'ul',
+                { className: 'skills-list' },
+                skills.map((s) => el('li', {}, [s]))
+              )
+            : el('p', { style: 'color: var(--color-text-muted);' }, [
+                'No top security skills were shown in this run. Try again and check the Access Pass and raw messages before choosing.',
+              ]),
+        ]),
+
+        el('div', { className: 'ops-guide-card' }, [
+          el('p', { className: 'panel-heading' }, ['What This Project Shows']),
+          el('p', { style: 'font-size: 0.88rem; color: var(--color-text-soft);' }, [
+            'Built in TypeScript with plain browser code and no external dependencies. Runs locally with strict privacy (no network calls, no browser storage, no live AI). Includes company rules, security tools, team focus, knock-on risks, and scenarios based on NIST SP 800-207, ISO/IEC 27001, and OWASP Top 10 for Agentic Applications 2026.',
+          ]),
+        ]),
+
+        el('div', { className: 'screen-actions' }, [
+          el(
+            'button',
+            {
+              type: 'button',
+              className: 'primary',
+              onclick: () => {
+                this.engine.state.screen = 'report';
+                this.render();
+              },
+            },
+            ['Full Report']
+          ),
+          el(
+            'button',
+            {
+              type: 'button',
+              onclick: () => {
+                this.resetDeskViewState();
+                this.engine.startCampaign('severn-valley-logistics');
+                this.render();
+              },
+            },
+            ['Play Full Week']
+          ),
+        ]),
+      ]);
+    }
+
+    const missionDecisions = this.engine.state.decisions.filter((d) => d.missionId === mission?.id);
+    const missionPoints = missionDecisions.reduce((sum, d) => sum + d.points, 0);
+    const nextMissionId = this.engine.getNextPlayableMissionId();
+    const isLastWeek1Mission = nextMissionId === null;
+
+    return el('section', { className: 'screen-card' }, [
+      el('span', { className: 'briefing-badge' }, [
+        `Week ${mission?.week || 1} // Mission ${mission?.planNumber || 1} Done`,
+      ]),
+      el('h2', {}, [mission?.title ? `${mission.title} Complete` : 'Mission Complete']),
+      el('p', { className: 'briefing-text' }, [mission?.closing || '']),
+
+      el('div', { className: 'points-strip' }, [
+        el('span', { className: 'point-chip earned' }, [
+          `Mission Score: ${missionPoints}/${missionDecisions.length * 100}`,
+        ]),
+        el('span', { className: 'point-chip' }, [
+          `Clues Checked: ${missionDecisions.filter((d) => d.evidenceChecked).length}/${missionDecisions.length}`,
+        ]),
+      ]),
+
+      el('div', { className: 'breakdown-list' }, [
+        ...missionDecisions.map((d) => {
+          const req = GAME_DATA.requests.find((r) => r.id === d.requestId);
+          return el('div', { className: 'breakdown-item' }, [
+            el('div', { className: 'breakdown-top' }, [
+              el('strong', { className: 'mono' }, [formatReadableRequestLabel(req, d.requestId)]),
+              el('span', { className: `grade-badge grade-${d.grade}` }, [d.grade]),
+            ]),
+            el('div', { className: 'breakdown-meta' }, [
+              el('span', {}, [`Choice: ${d.actionLabel}`]),
+              el('span', {}, [`Score: ${d.points}/100`]),
+              d.appliedPolicyTitle ? el('span', {}, [`Rule: ${d.appliedPolicyTitle}`]) : null,
+            ]),
+          ]);
+        }),
+      ]),
+
+      el('div', { className: 'screen-actions' }, [
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'primary',
+            onclick: () => {
+              this.resetDeskViewState();
+              this.engine.next();
+              this.render();
+            },
+          },
+          [isLastWeek1Mission ? 'Go to Board Check-In' : 'Next Mission']
+        ),
+        !isLastWeek1Mission
+          ? el(
+              'button',
+              {
+                type: 'button',
+                className: 'ghost',
+                onclick: () => {
+                  this.resetDeskViewState();
+                  this.engine.state.currentMissionId = nextMissionId;
+                  this.engine.openCommandCentre();
+                  this.render();
+                },
+              },
+              ['Back to Home Desk']
+            )
+          : null,
+      ]),
+    ]);
+  }
+
+  // =========================================================================
+  // SCREEN: WEEK BOARD CHECK-IN
+  // =========================================================================
+
+  renderBoardMeeting() {
+    const meeting = this.engine.getLatestBoardMeeting();
+    const company = this.engine.getCompany();
+    if (!meeting) return el('div');
+
+    const formatSigned = (n: number) => (n > 0 ? `+${n}` : `${n}`);
+
+    return el('div', { className: 'screen-lead-panel' }, [
+      el('section', { className: 'screen-card board-hero-card' }, [
+        el('div', { className: 'dispatch-topbar' }, [
+          el('div', {}, [
+            el('span', { className: 'console-eyebrow' }, [
+              `${company.name} // End of Week ${meeting.week}`,
+            ]),
+            el('h1', { className: 'briefing-title', style: 'margin-top: 0.35rem;' }, [
+              `Week ${meeting.week} Board Check-In`,
+            ]),
+          ]),
+          el('span', { className: 'severity-pill' }, [
+            `Board: ${company.boardStrictnessLabel}`,
+          ]),
+        ]),
+
+        el('blockquote', { className: 'board-comment-quote' }, [
+          `"${meeting.boardComment}"`,
+        ]),
+
+        el('div', { className: 'kpi-grid' }, [
+          el('div', { className: 'kpi-card' }, [
+            el('span', { className: 'kpi-label' }, ['Week 1 Meter Changes']),
+            el('span', { className: 'kpi-value mono', style: 'font-size: 1rem;' }, [
+              `Risk ${formatSigned(meeting.meterDeltas.risk)} | Delays ${formatSigned(meeting.meterDeltas.friction)}`,
+            ]),
+            el('span', { className: 'kpi-sub' }, [
+              `Solid calls: ${meeting.soundDecisions}/${meeting.totalDecisions}`,
+            ]),
+          ]),
+          el('div', { className: 'kpi-card' }, [
+            el('span', { className: 'kpi-label' }, ['Board Trust Change']),
+            el('span', { className: 'kpi-value mono' }, [
+              `${formatSigned(meeting.trustAdjustment)} trust`,
+            ]),
+            el('span', { className: 'kpi-sub' }, [
+              `Board Trust is now ${this.engine.state.meters.trust}/100`,
+            ]),
+          ]),
+          el('div', { className: 'kpi-card' }, [
+            el('span', { className: 'kpi-label' }, ['New Budget Approved']),
+            el('span', { className: 'kpi-value mono' }, [`+${formatCredits(meeting.budgetGranted)}`]),
+            el('span', { className: 'kpi-sub' }, [
+              `Available to spend: ${formatCredits(this.engine.state.budgetCredits)}`,
+            ]),
+          ]),
+        ]),
+
+        el('div', {}, [
+          el('h3', { style: 'margin-bottom: 0.45rem;' }, ['Open Knock-On Risks Noted by the Board']),
+          meeting.openCarryOverSummaries.length > 0
+            ? el(
+                'ul',
+                { className: 'carryover-list' },
+                meeting.openCarryOverSummaries.map((item) =>
+                  el('li', { className: 'carryover-item' }, [
+                    el('strong', {}, [item.title]),
+                    el('span', {}, [item.summary]),
+                  ])
+                )
+              )
+            : el('p', { className: 'policy-callout' }, [
+                'No open knock-on risks were raised at this week\'s board meeting.',
+              ]),
+        ]),
+      ]),
+
+      this.renderControlsShopCard(
+        'You can still try spending your new credits here, though because Weeks 2 to 5 are not in this version yet, buying tools now will not change your Week 1 final result.'
+      ),
+
+      el('div', { className: 'screen-card', style: 'margin-top: 0;' }, [
+        el('p', { className: 'mini-sub' }, [
+          'Weeks 2 to 5 are coming soon. For now, continue to your final Week 1 board report to see your verdict and score.',
+        ]),
+        el('div', { className: 'screen-actions' }, [
+          el(
+            'button',
+            {
+              type: 'button',
+              className: 'primary',
+              onclick: () => {
+                this.engine.next();
+                this.render();
+              },
+            },
+            ['View Final Report']
+          ),
+        ]),
+      ]),
+    ]);
+  }
+
+  // =========================================================================
+  // SCREEN: END REPORT
+  // =========================================================================
+
+  renderReport() {
+    const company = this.engine.getCompany();
+    const meters: MetersState = this.engine.state.meters;
+    const ending = this.engine.getEnding();
+    const stats = this.engine.getReportStats();
+    const skills = this.engine.getEarnedSkills();
+    const maxScore = this.engine.getMaxPossibleScore();
+    const scorePct = maxScore > 0 ? Math.round((this.engine.state.score / maxScore) * 100) : 0;
+    const decisions = this.engine.state.decisions;
+    const breachReq = this.engine.state.breachRequestId
+      ? GAME_DATA.requests.find((r) => r.id === this.engine.state.breachRequestId)
+      : undefined;
+
+    const missionsMap = new Map<number, typeof decisions>();
+    for (const d of decisions) {
+      if (!missionsMap.has(d.missionId)) missionsMap.set(d.missionId, []);
+      missionsMap.get(d.missionId)!.push(d);
+    }
+
+    return el('div', { className: 'screen-report' }, [
+      el('section', { className: `debrief-hero ending-${ending.id} tone-${ending.tone}` }, [
+        el('div', { className: 'debrief-main' }, [
+          this.renderEndingCrestSvg(ending.id),
+          el('div', { className: 'debrief-ending' }, [
+            el('span', { className: `verdict-stamp tone-${ending.tone}` }, [ending.verdictTag]),
+            el('h1', { className: 'debrief-title' }, [ending.title]),
+            el('p', { className: 'mono', style: 'font-size: 0.78rem; color: var(--color-text-muted);' }, [
+              `${company.name} | Goal: Risk ${company.trustedLeadBar.risk} or less, Delays ${company.trustedLeadBar.friction} or less, Trust ${company.trustedLeadBar.trust}+`,
+            ]),
+            el('p', { className: 'briefing-text' }, [ending.description]),
+            ending.id === 'breach' && breachReq
+              ? el('p', { className: 'breach-trigger-note mono' }, [
+                  formatBreachEventText(breachReq),
+                ])
+              : null,
+          ]),
+        ]),
+        el('div', { className: `debrief-score-box tone-${ending.tone}` }, [
+          el('div', { className: 'debrief-score-label' }, ['Final Score']),
+          el('div', { className: 'debrief-score-num' }, [`${this.engine.state.score}`]),
+          el('div', { className: 'debrief-score-max' }, [`of ${maxScore} (${scorePct}%)`]),
+        ]),
+      ]),
+
+      el('section', { className: 'kpi-grid', 'aria-label': 'Summary stats' }, [
+        el('div', { className: 'kpi-card' }, [
+          el('span', { className: 'kpi-label' }, ['Clues Checked']),
+          el('span', { className: 'kpi-value' }, [`${stats.evidenceRate}%`]),
+          el('span', { className: 'kpi-sub' }, [
+            `Checked clues on ${stats.checkedEvCount} of ${stats.totalDecisions} cases`,
+          ]),
+        ]),
+        el('div', { className: 'kpi-card' }, [
+          el('span', { className: 'kpi-label' }, ['Misled Sentry Caught']),
+          el('span', { className: 'kpi-value' }, [
+            `${stats.sentryCaughtCount}/${stats.unreliableTotal}`,
+          ]),
+          el('span', { className: 'kpi-sub' }, ['Times you overruled Sentry when it was fooled']),
+        ]),
+        el('div', { className: 'kpi-card' }, [
+          el('span', { className: 'kpi-label' }, ['Right Reasons']),
+          el('span', { className: 'kpi-value' }, [`${stats.reasonRate}%`]),
+          el('span', { className: 'kpi-sub' }, [
+            `${stats.correctReasons} of ${stats.totalDecisions} reasons matched security rules`,
+          ]),
+        ]),
+      ]),
+
+      el('section', { className: 'report-section' }, [
+        el('h2', {}, ['Final Meters']),
+        el('div', { className: 'meters-bar' }, [
+          this.renderMeter('Risk', meters.risk, meters.risk, 0, 'risk'),
+          this.renderMeter('Delays', meters.friction, meters.friction, 0, 'friction'),
+          this.renderMeter('Trust', meters.trust, meters.trust, 0, 'trust'),
+        ]),
+      ]),
+
+      this.engine.state.mode === 'campaign'
+        ? el('section', { className: 'report-section' }, [
+            el('h2', {}, ['Your Setup: Rules, Tools & Knock-On Risks']),
+            el('div', { className: 'ev-kv-grid' }, [
+              el('div', { className: 'ev-kv' }, [
+                el('span', { className: 'ev-k' }, ['Security Tools Bought']),
+                el('span', { className: 'ev-v' }, [
+                  this.engine.state.ownedControls.length > 0
+                    ? this.engine.state.ownedControls
+                        .map((id) => getControlById(id)?.name || id)
+                        .join(', ')
+                    : `None bought (${formatCredits(this.engine.state.budgetCredits)} left)`,
+                ]),
+              ]),
+              el('div', { className: 'ev-kv' }, [
+                el('span', { className: 'ev-k' }, ['Company Rules Used']),
+                el('span', { className: 'ev-v' }, [
+                  this.engine.state.policyLog.length > 0
+                    ? this.engine.state.policyLog
+                        .map((p) => `${p.policyTitle} (${pluralise(p.affectedIdentities, 'account')})`)
+                        .join(' | ')
+                    : 'No standing rules set.',
+                ]),
+              ]),
+              el('div', { className: 'ev-kv' }, [
+                el('span', { className: 'ev-k' }, ['Open Knock-On Risks']),
+                el('span', { className: 'ev-v' }, [
+                  this.engine.state.carryOverFlags.length > 0
+                    ? this.engine.state.carryOverFlags
+                        .map((f) => CARRY_OVER_FLAG_META[f].title)
+                        .join(', ')
+                    : 'None open.',
+                ]),
+              ]),
+            ]),
+          ])
+        : null,
+
+      el('section', { className: 'report-section' }, [
+        el('h2', {}, ['Skills You Showed']),
+        skills.length > 0
+          ? el(
+              'ul',
+              { className: 'skills-list' },
+              skills.map((s) => el('li', {}, [s]))
+            )
+          : el('p', { style: 'color: var(--color-text-muted);' }, [
+              'No top security skills were shown in this run.',
+            ]),
+      ]),
+
+      el('section', { className: 'report-section' }, [
+        el('h2', {}, ['Case-by-Case Breakdown']),
+        ...Array.from(missionsMap.entries()).map(([mId, mDecisions]) => {
+          const mission = GAME_DATA.missions.find((m) => m.id === mId);
+          return el('div', { className: 'breakdown-list' }, [
+            el('h3', { style: 'color: var(--color-accent-bright); font-size: 1rem;' }, [
+              mission ? `Mission ${mission.planNumber}: ${mission.title}` : `Mission ${mId}`,
+            ]),
+            ...mDecisions.map((d) => {
+              const req = GAME_DATA.requests.find((r) => r.id === d.requestId);
+              const policy = req ? GAME_DATA.policies.find((p) => p.id === req.policyId) : undefined;
+              const stdTitles = req
+                ? req.references
+                    .map((id) => GAME_DATA.references.find((r) => r.id === id)?.title)
+                    .filter(Boolean)
+                    .join(' | ')
+                : '';
+
+              return el('div', { className: 'breakdown-item' }, [
+                el('div', { className: 'breakdown-top' }, [
+                  el('strong', { className: 'mono' }, [
+                    formatReadableRequestLabel(req, d.requestId),
+                  ]),
+                  el('span', { className: `grade-badge grade-${d.grade}` }, [d.grade]),
+                ]),
+                el('div', { className: 'breakdown-meta' }, [
+                  el('span', {}, [`Choice: ${d.actionLabel}`]),
+                  el('span', {}, [`Reason: ${d.reasonCorrect ? 'Right' : 'Missed'}`]),
+                  el('span', {}, [`Clues: ${d.evidenceChecked ? 'Checked' : 'Skipped'}`]),
+                  el('span', {}, [`Points: ${d.points}/100`]),
+                ]),
+                d.appliedPolicyTitle
+                  ? el('p', { className: 'breakdown-rule' }, [
+                      `Company Rule Applied: ${d.appliedPolicyTitle} (${pluralise(d.appliedPolicyAffectedIdentities || 0, 'account')})`,
+                    ])
+                  : null,
+                policy
+                  ? el('p', { className: 'breakdown-rule' }, [`Rule: ${policy.plain}`])
+                  : null,
+                stdTitles
+                  ? el('p', { className: 'breakdown-rule mono', style: 'font-size: 0.74rem;' }, [
+                      `Standards: ${stdTitles}`,
+                    ])
+                  : null,
+              ]);
+            }),
+          ]);
+        }),
+      ]),
+
+      el('div', { className: 'screen-actions' }, [
+        ending.id === 'breach'
+          ? el(
+              'button',
+              {
+                type: 'button',
+                className: 'primary',
+                onclick: () => {
+                  this.resetDeskViewState();
+                  this.engine.startCampaign(this.engine.state.companyId);
+                  this.render();
+                },
+              },
+              ['Try Again']
+            )
+          : null,
+        el(
+          'button',
+          {
+            type: 'button',
+            className: ending.id === 'breach' ? '' : 'primary',
+            onclick: () => this.downloadReport(),
+          },
+          ['Download Report']
+        ),
+        el(
+          'button',
+          {
+            type: 'button',
+            onclick: () => {
+              this.resetDeskViewState();
+              this.engine.resetToTitle();
+              this.render();
+            },
+          },
+          ['Play Again']
+        ),
+      ]),
+    ]);
+  }
+
+  renderBreach() {
+    const last = this.engine.state.lastDecision;
+    const req = last ? GAME_DATA.requests.find((r) => r.id === last.requestId) : undefined;
+    const meters = this.engine.state.meters;
+
+    return el('section', { className: 'breach-card' }, [
+      this.renderEndingCrestSvg('breach'),
+      el('h1', { className: 'breach-title' }, ['Security Breach']),
+      el('p', { className: 'briefing-text' }, [
+        `Risk hit 100/100. An attacker broke into ${this.engine.getCompany().name} and triggered an emergency response.`,
+      ]),
+      last
+        ? el('p', { className: 'policy-callout', style: 'text-align: left; width: 100%;' }, [
+            `Final mistake: "${last.actionLabel}" on ${formatReadableRequestLabel(req, last.requestId)}.`,
+          ])
+        : null,
+      el('div', { className: 'meters-bar' }, [
+        this.renderMeter('Risk', meters.risk, meters.risk, 0, 'risk'),
+        this.renderMeter('Delays', meters.friction, meters.friction, 0, 'friction'),
+        this.renderMeter('Trust', meters.trust, meters.trust, 0, 'trust'),
+      ]),
+      el('div', { className: 'screen-actions' }, [
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'primary',
+            onclick: () => {
+              this.resetDeskViewState();
+              this.engine.startCampaign(this.engine.state.companyId);
+              this.render();
+            },
+          },
+          ['Try Again']
+        ),
+        el(
+          'button',
+          {
+            type: 'button',
+            onclick: () => {
+              this.engine.state.screen = 'report';
+              this.render();
+            },
+          },
+          ['View Report']
+        ),
+      ]),
+    ]);
+  }
+
+  downloadReport() {
+    const content = this.engine.generateMarkdownReport();
+    const blob = new Blob([content], { type: 'text/markdown' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'agent-gate-report.md';
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+}
