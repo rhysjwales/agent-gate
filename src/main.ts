@@ -1,7 +1,25 @@
 import { GameEngine } from './engine/state';
 import { App } from './ui/app';
 
+function initSiteLogo() {
+  const logoEl = document.querySelector<HTMLElement>('.site-bar-logo');
+  if (!logoEl) return;
+
+  const probe = new Image();
+  probe.onload = () => {
+    logoEl.style.setProperty('-webkit-mask-image', 'url("/logo.svg")');
+    logoEl.style.setProperty('mask-image', 'url("/logo.svg")');
+    logoEl.classList.add('is-loaded');
+  };
+  probe.onerror = () => {
+    logoEl.classList.remove('is-loaded');
+  };
+  probe.src = '/logo.svg';
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+  initSiteLogo();
+
   const root = document.getElementById('app');
   if (!root) {
     console.error('Root element #app not found');

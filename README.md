@@ -65,7 +65,11 @@ npm run build     # check types and build into dist/
 npm run preview   # serve the production build locally
 ```
 
-The production build uses relative paths, so it can be hosted in a subfolder such as `/tools/agent-gate/`.
+The production build uses relative paths for game bundles, so it can be hosted in a subfolder such as `/tools/agent-gate/`. It also links `/tokens.css` and `/logo.svg` from the host site (`rhysj.wales`) with built-in fallbacks so standalone copies still look right without those files.
+
+## Theme and appearance
+
+The interface follows your device's light or dark preference (`prefers-color-scheme`) by default and updates if that setting changes. Clicking the in-game **Light** / **Dark** button sets `data-theme` on `<html>` for the current session without writing to browser storage. When hosted on `rhysj.wales`, it inherits the site's colours, radii and fonts (Fraunces, Outfit and JetBrains Mono) from `/tokens.css`, with system font and colour fallbacks when run standalone.
 
 Game content is in `src/data`, the rules and scoring are in `src/engine`, and the interface is in `src/ui`.
 
@@ -77,7 +81,7 @@ The game has a strict Content Security Policy:
 default-src 'self'; connect-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self';
 ```
 
-It makes no network requests for game data, loads no external fonts or scripts, and uses no analytics. It doesn't save anything in local storage, session storage, IndexedDB or cookies, so refreshing the page starts a new game. Reports are generated in your browser when you choose to download one. Links to further reading open the relevant website only if you click them.
+It makes no network requests for game data, loads no third-party fonts or scripts, and uses no analytics. Any site theme assets (`/tokens.css`, `/logo.svg` and fonts) are same-origin only. It doesn't save anything in local storage, session storage, IndexedDB or cookies, so refreshing the page starts a new game. Reports are generated in your browser when you choose to download one. Links to further reading open the relevant website only if you click them.
 
 ## Licence
 

@@ -1,75 +1,93 @@
 /*
  * Agent Gate: 2027 Cyber Defence Sim
- * Security operations desk design tokens.
- * Dark slate console by default, with an optional clean light theme.
- * System font fallbacks only (no external font requests under strict CSP).
+ * Maps game tokens to the rhysj.wales design tokens (/tokens.css) with
+ * complete standalone fallbacks. Follows prefers-color-scheme by default and
+ * respects html[data-theme="light"|"dark"]. Does not redefine site tokens.
  */
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
-  /* Core surfaces (dark slate console) */
-  --color-bg: #0b1120;
-  --color-bg-elevated: #0f172a;
-  --color-surface: #111827;
-  --color-surface-raised: #172235;
-  --color-surface-code: #070c18;
-  --color-header-bg: rgba(11, 17, 32, 0.94);
+  /* Core surfaces */
+  --color-bg: var(--bg, #eef2f5);
+  --color-bg-elevated: var(--surface-deep, #dfe6ec);
+  --color-surface: var(--surface, #f7fafc);
+  --color-surface-deep: var(--surface-deep, #dfe6ec);
+  --color-surface-raised: #ffffff;
+  --color-surface-raised: color-mix(in srgb, var(--surface, #f7fafc) 75%, #ffffff);
+  --color-surface-code: var(--surface-deep, #dfe6ec);
+  --color-header-bg: rgba(247, 250, 252, 0.94);
+  --color-header-bg: color-mix(in srgb, var(--surface, #f7fafc) 94%, transparent);
 
   /* Text */
-  --color-text: #f1f5f9;
-  --color-text-soft: #cbd5e1;
-  --color-text-muted: #94a3b8;
-  --color-hidden-text: #64748b;
+  --color-text: var(--text, #15222c);
+  --color-text-soft: #2b3b47;
+  --color-text-soft: color-mix(in srgb, var(--text, #15222c) 82%, var(--text-muted, #4d5d6a));
+  --color-text-muted: var(--text-muted, #4d5d6a);
+  --color-hidden-text: var(--text-muted, #4d5d6a);
 
   /* Borders */
-  --color-border: #1e293b;
-  --color-border-strong: #334155;
+  --color-border: var(--border, rgba(21, 34, 44, 0.14));
+  --color-border-control: var(--border-control, #5d6b77);
+  --color-border-strong: var(--border-control, #5d6b77);
 
-  /* Brand & interactive accents */
-  --color-accent: #1f5f86;
-  --color-accent-hover: #2876a6;
-  --color-accent-bright: #38bdf8;
-  --color-accent-bg: rgba(56, 189, 248, 0.12);
-  --color-accent-border: rgba(56, 189, 248, 0.38);
-  --color-on-accent: #f8fafc;
-  --color-focus: #38bdf8;
+  /* Brand and interactive accents */
+  --color-accent: var(--accent, #1f5f86);
+  --color-accent-hover: var(--accent-hover, #174a68);
+  --color-accent-bright: var(--accent, #1f5f86);
+  --color-accent-bg: rgba(31, 95, 134, 0.1);
+  --color-accent-bg: color-mix(in srgb, var(--accent, #1f5f86) 11%, var(--surface, #f7fafc));
+  --color-accent-border: rgba(31, 95, 134, 0.35);
+  --color-accent-border: color-mix(in srgb, var(--accent, #1f5f86) 36%, var(--border, rgba(21, 34, 44, 0.14)));
+  --color-on-accent: var(--on-accent, #f4f8fb);
+  --color-focus: var(--focus, #1f5f86);
 
-  /* Semantic status colours (WCAG AA contrast on dark slate) */
-  --color-risk: #f87171;
-  --color-risk-bar: #ef4444;
-  --color-risk-bg: rgba(239, 68, 68, 0.14);
-  --color-risk-border: rgba(248, 113, 113, 0.42);
+  /* Semantic status colours (WCAG AA contrast) */
+  --color-risk: var(--danger, #b91c1c);
+  --color-risk-bar: var(--danger, #b91c1c);
+  --color-risk-bg: rgba(185, 28, 28, 0.1);
+  --color-risk-bg: color-mix(in srgb, var(--danger, #b91c1c) 10%, var(--surface, #f7fafc));
+  --color-risk-border: rgba(185, 28, 28, 0.35);
+  --color-risk-border: color-mix(in srgb, var(--danger, #b91c1c) 36%, var(--border, rgba(21, 34, 44, 0.14)));
 
-  --color-friction: #fbbf24;
-  --color-friction-bar: #f59e0b;
-  --color-friction-bg: rgba(245, 158, 11, 0.14);
-  --color-friction-border: rgba(251, 191, 36, 0.42);
+  --color-friction: var(--warn, #92400e);
+  --color-friction-bar: var(--warn, #92400e);
+  --color-friction-bg: rgba(146, 64, 14, 0.1);
+  --color-friction-bg: color-mix(in srgb, var(--warn, #92400e) 10%, var(--surface, #f7fafc));
+  --color-friction-border: rgba(146, 64, 14, 0.35);
+  --color-friction-border: color-mix(in srgb, var(--warn, #92400e) 36%, var(--border, rgba(21, 34, 44, 0.14)));
 
-  --color-trust: #34d399;
-  --color-trust-bar: #10b981;
-  --color-trust-bg: rgba(16, 185, 129, 0.14);
-  --color-trust-border: rgba(52, 211, 153, 0.42);
+  --color-trust: var(--ok, #166534);
+  --color-trust-bar: var(--ok, #166534);
+  --color-trust-bg: rgba(22, 101, 52, 0.1);
+  --color-trust-bg: color-mix(in srgb, var(--ok, #166534) 10%, var(--surface, #f7fafc));
+  --color-trust-border: rgba(22, 101, 52, 0.35);
+  --color-trust-border: color-mix(in srgb, var(--ok, #166534) 36%, var(--border, rgba(21, 34, 44, 0.14)));
 
-  --color-info: #60a5fa;
-  --color-info-bg: rgba(59, 130, 246, 0.14);
-  --color-info-border: rgba(96, 165, 250, 0.42);
+  --color-info: var(--accent, #1f5f86);
+  --color-info-bg: rgba(31, 95, 134, 0.1);
+  --color-info-bg: color-mix(in srgb, var(--accent, #1f5f86) 11%, var(--surface, #f7fafc));
+  --color-info-border: rgba(31, 95, 134, 0.35);
+  --color-info-border: color-mix(in srgb, var(--accent, #1f5f86) 36%, var(--border, rgba(21, 34, 44, 0.14)));
 
-  --color-open: #fb923c;
-  --color-open-bar: #ea580c;
-  --color-open-bg: rgba(234, 88, 12, 0.15);
-  --color-open-border: rgba(251, 146, 60, 0.45);
+  --color-open: #9a3412;
+  --color-open-bar: #9a3412;
+  --color-open-bg: rgba(154, 52, 18, 0.1);
+  --color-open-bg: color-mix(in srgb, #9a3412 10%, var(--surface, #f7fafc));
+  --color-open-border: rgba(154, 52, 18, 0.38);
 
   /* Sentry advisor surface */
-  --color-sentry-bg: #101d32;
-  --color-sentry-border: rgba(56, 189, 248, 0.32);
+  --color-sentry-bg: var(--surface, #f7fafc);
+  --color-sentry-bg: color-mix(in srgb, var(--accent, #1f5f86) 5%, var(--surface, #f7fafc));
+  --color-sentry-border: rgba(31, 95, 134, 0.32);
+  --color-sentry-border: color-mix(in srgb, var(--accent, #1f5f86) 32%, var(--border, rgba(21, 34, 44, 0.14)));
 
-  /* Typography (system fallbacks only) */
-  --font-heading: 'Fraunces', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
-  --font-body: 'Outfit', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  /* Typography mapped to site tokens with system fallbacks */
+  --font-heading: var(--font-display, Fraunces, "Iowan Old Style", "Palatino Linotype", Georgia, serif);
+  --game-font-body: var(--font-body, Outfit, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  --game-font-mono: var(--font-mono, "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
 
-  /* Spacing & radii */
+  /* Spacing and radii */
   --space-2xs: 0.25rem;
   --space-xs: 0.375rem;
   --space-sm: 0.5rem;
@@ -78,68 +96,236 @@
   --space-xl: 2rem;
 
   --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-pill: 999px;
+  --radius-md: var(--radius-card, 12px);
+  --radius-lg: var(--radius-card, 12px);
+  --game-radius-pill: var(--radius-pill, 999px);
 
-  --shadow-card: 0 10px 28px rgba(2, 6, 23, 0.45);
+  --shadow-card: 0 6px 20px rgba(21, 34, 44, 0.08);
   --min-touch-target: 44px;
 }
 
-html[data-theme='light'] {
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --color-bg: var(--bg, #0f1a24);
+    --color-bg-elevated: var(--surface-deep, #091118);
+    --color-surface: var(--surface, #172633);
+    --color-surface-deep: var(--surface-deep, #091118);
+    --color-surface-raised: #1e3040;
+    --color-surface-raised: color-mix(in srgb, var(--surface, #172633) 88%, var(--text, #e8eef3));
+    --color-surface-code: var(--surface-deep, #091118);
+    --color-header-bg: rgba(23, 38, 51, 0.94);
+    --color-header-bg: color-mix(in srgb, var(--surface, #172633) 94%, transparent);
+
+    --color-text: var(--text, #e8eef3);
+    --color-text-soft: #cfd9e2;
+    --color-text-soft: color-mix(in srgb, var(--text, #e8eef3) 82%, var(--text-muted, #9fb0bd));
+    --color-text-muted: var(--text-muted, #9fb0bd);
+    --color-hidden-text: var(--text-muted, #9fb0bd);
+
+    --color-border: var(--border, rgba(232, 238, 243, 0.14));
+    --color-border-control: var(--border-control, #7c8b99);
+    --color-border-strong: var(--border-control, #7c8b99);
+
+    --color-accent: var(--accent, #7fb8dc);
+    --color-accent-hover: var(--accent-hover, #a6d1ec);
+    --color-accent-bright: var(--accent, #7fb8dc);
+    --color-accent-bg: rgba(127, 184, 220, 0.14);
+    --color-accent-bg: color-mix(in srgb, var(--accent, #7fb8dc) 14%, var(--surface, #172633));
+    --color-accent-border: rgba(127, 184, 220, 0.38);
+    --color-accent-border: color-mix(in srgb, var(--accent, #7fb8dc) 40%, var(--border, rgba(232, 238, 243, 0.14)));
+    --color-on-accent: var(--on-accent, #0f1a24);
+    --color-focus: var(--focus, #7fb8dc);
+
+    --color-risk: var(--danger, #fca5a5);
+    --color-risk-bar: var(--danger, #fca5a5);
+    --color-risk-bg: rgba(252, 165, 165, 0.14);
+    --color-risk-bg: color-mix(in srgb, var(--danger, #fca5a5) 14%, var(--surface, #172633));
+    --color-risk-border: rgba(252, 165, 165, 0.42);
+    --color-risk-border: color-mix(in srgb, var(--danger, #fca5a5) 42%, var(--border, rgba(232, 238, 243, 0.14)));
+
+    --color-friction: var(--warn, #fcd34d);
+    --color-friction-bar: var(--warn, #fcd34d);
+    --color-friction-bg: rgba(252, 211, 77, 0.14);
+    --color-friction-bg: color-mix(in srgb, var(--warn, #fcd34d) 14%, var(--surface, #172633));
+    --color-friction-border: rgba(252, 211, 77, 0.42);
+    --color-friction-border: color-mix(in srgb, var(--warn, #fcd34d) 42%, var(--border, rgba(232, 238, 243, 0.14)));
+
+    --color-trust: var(--ok, #6ee7b7);
+    --color-trust-bar: var(--ok, #6ee7b7);
+    --color-trust-bg: rgba(110, 231, 183, 0.14);
+    --color-trust-bg: color-mix(in srgb, var(--ok, #6ee7b7) 14%, var(--surface, #172633));
+    --color-trust-border: rgba(110, 231, 183, 0.42);
+    --color-trust-border: color-mix(in srgb, var(--ok, #6ee7b7) 42%, var(--border, rgba(232, 238, 243, 0.14)));
+
+    --color-info: var(--accent, #7fb8dc);
+    --color-info-bg: rgba(127, 184, 220, 0.14);
+    --color-info-bg: color-mix(in srgb, var(--accent, #7fb8dc) 14%, var(--surface, #172633));
+    --color-info-border: rgba(127, 184, 220, 0.4);
+    --color-info-border: color-mix(in srgb, var(--accent, #7fb8dc) 40%, var(--border, rgba(232, 238, 243, 0.14)));
+
+    --color-open: #fdba74;
+    --color-open-bar: #fdba74;
+    --color-open-bg: rgba(253, 186, 116, 0.14);
+    --color-open-bg: color-mix(in srgb, #fdba74 14%, var(--surface, #172633));
+    --color-open-border: rgba(253, 186, 116, 0.44);
+
+    --color-sentry-bg: var(--surface, #172633);
+    --color-sentry-bg: color-mix(in srgb, var(--accent, #7fb8dc) 6%, var(--surface, #172633));
+    --color-sentry-border: rgba(127, 184, 220, 0.34);
+    --color-sentry-border: color-mix(in srgb, var(--accent, #7fb8dc) 34%, var(--border, rgba(232, 238, 243, 0.14)));
+
+    --shadow-card: 0 10px 28px rgba(9, 17, 24, 0.45);
+  }
+}
+
+html[data-theme="light"] {
   color-scheme: light;
 
-  --color-bg: #edf2f6;
-  --color-bg-elevated: #e3ebf1;
-  --color-surface: #ffffff;
-  --color-surface-raised: #f7fafc;
-  --color-surface-code: #f1f5f9;
-  --color-header-bg: rgba(255, 255, 255, 0.95);
+  --color-bg: var(--bg, #eef2f5);
+  --color-bg-elevated: var(--surface-deep, #dfe6ec);
+  --color-surface: var(--surface, #f7fafc);
+  --color-surface-deep: var(--surface-deep, #dfe6ec);
+  --color-surface-raised: #ffffff;
+  --color-surface-raised: color-mix(in srgb, var(--surface, #f7fafc) 75%, #ffffff);
+  --color-surface-code: var(--surface-deep, #dfe6ec);
+  --color-header-bg: rgba(247, 250, 252, 0.94);
+  --color-header-bg: color-mix(in srgb, var(--surface, #f7fafc) 94%, transparent);
 
-  --color-text: #0f172a;
-  --color-text-soft: #334155;
-  --color-text-muted: #475569;
-  --color-hidden-text: #64748b;
+  --color-text: var(--text, #15222c);
+  --color-text-soft: #2b3b47;
+  --color-text-soft: color-mix(in srgb, var(--text, #15222c) 82%, var(--text-muted, #4d5d6a));
+  --color-text-muted: var(--text-muted, #4d5d6a);
+  --color-hidden-text: var(--text-muted, #4d5d6a);
 
-  --color-border: #cbd5e1;
-  --color-border-strong: #94a3b8;
+  --color-border: var(--border, rgba(21, 34, 44, 0.14));
+  --color-border-control: var(--border-control, #5d6b77);
+  --color-border-strong: var(--border-control, #5d6b77);
 
-  --color-accent: #1f5f86;
-  --color-accent-hover: #174a68;
-  --color-accent-bright: #1f5f86;
+  --color-accent: var(--accent, #1f5f86);
+  --color-accent-hover: var(--accent-hover, #174a68);
+  --color-accent-bright: var(--accent, #1f5f86);
   --color-accent-bg: rgba(31, 95, 134, 0.1);
+  --color-accent-bg: color-mix(in srgb, var(--accent, #1f5f86) 11%, var(--surface, #f7fafc));
   --color-accent-border: rgba(31, 95, 134, 0.35);
-  --color-on-accent: #ffffff;
-  --color-focus: #1f5f86;
+  --color-accent-border: color-mix(in srgb, var(--accent, #1f5f86) 36%, var(--border, rgba(21, 34, 44, 0.14)));
+  --color-on-accent: var(--on-accent, #f4f8fb);
+  --color-focus: var(--focus, #1f5f86);
 
-  --color-risk: #b91c1c;
-  --color-risk-bar: #dc2626;
-  --color-risk-bg: rgba(220, 38, 38, 0.1);
+  --color-risk: var(--danger, #b91c1c);
+  --color-risk-bar: var(--danger, #b91c1c);
+  --color-risk-bg: rgba(185, 28, 28, 0.1);
+  --color-risk-bg: color-mix(in srgb, var(--danger, #b91c1c) 10%, var(--surface, #f7fafc));
   --color-risk-border: rgba(185, 28, 28, 0.35);
+  --color-risk-border: color-mix(in srgb, var(--danger, #b91c1c) 36%, var(--border, rgba(21, 34, 44, 0.14)));
 
-  --color-friction: #92400e;
-  --color-friction-bar: #d97706;
-  --color-friction-bg: rgba(217, 119, 6, 0.12);
+  --color-friction: var(--warn, #92400e);
+  --color-friction-bar: var(--warn, #92400e);
+  --color-friction-bg: rgba(146, 64, 14, 0.1);
+  --color-friction-bg: color-mix(in srgb, var(--warn, #92400e) 10%, var(--surface, #f7fafc));
   --color-friction-border: rgba(146, 64, 14, 0.35);
+  --color-friction-border: color-mix(in srgb, var(--warn, #92400e) 36%, var(--border, rgba(21, 34, 44, 0.14)));
 
-  --color-trust: #166534;
-  --color-trust-bar: #16a34a;
-  --color-trust-bg: rgba(22, 163, 74, 0.1);
+  --color-trust: var(--ok, #166534);
+  --color-trust-bar: var(--ok, #166534);
+  --color-trust-bg: rgba(22, 101, 52, 0.1);
+  --color-trust-bg: color-mix(in srgb, var(--ok, #166534) 10%, var(--surface, #f7fafc));
   --color-trust-border: rgba(22, 101, 52, 0.35);
+  --color-trust-border: color-mix(in srgb, var(--ok, #166534) 36%, var(--border, rgba(21, 34, 44, 0.14)));
 
-  --color-info: #1d4ed8;
-  --color-info-bg: rgba(29, 78, 216, 0.1);
-  --color-info-border: rgba(29, 78, 216, 0.32);
+  --color-info: var(--accent, #1f5f86);
+  --color-info-bg: rgba(31, 95, 134, 0.1);
+  --color-info-bg: color-mix(in srgb, var(--accent, #1f5f86) 11%, var(--surface, #f7fafc));
+  --color-info-border: rgba(31, 95, 134, 0.35);
+  --color-info-border: color-mix(in srgb, var(--accent, #1f5f86) 36%, var(--border, rgba(21, 34, 44, 0.14)));
 
-  --color-open: #c2410c;
-  --color-open-bar: #ea580c;
-  --color-open-bg: rgba(234, 88, 12, 0.1);
-  --color-open-border: rgba(194, 65, 12, 0.38);
+  --color-open: #9a3412;
+  --color-open-bar: #9a3412;
+  --color-open-bg: rgba(154, 52, 18, 0.1);
+  --color-open-bg: color-mix(in srgb, #9a3412 10%, var(--surface, #f7fafc));
+  --color-open-border: rgba(154, 52, 18, 0.38);
 
-  --color-sentry-bg: #f0f6fa;
+  --color-sentry-bg: var(--surface, #f7fafc);
+  --color-sentry-bg: color-mix(in srgb, var(--accent, #1f5f86) 5%, var(--surface, #f7fafc));
   --color-sentry-border: rgba(31, 95, 134, 0.32);
+  --color-sentry-border: color-mix(in srgb, var(--accent, #1f5f86) 32%, var(--border, rgba(21, 34, 44, 0.14)));
 
-  --shadow-card: 0 6px 20px rgba(15, 23, 42, 0.08);
+  --shadow-card: 0 6px 20px rgba(21, 34, 44, 0.08);
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-bg: var(--bg, #0f1a24);
+  --color-bg-elevated: var(--surface-deep, #091118);
+  --color-surface: var(--surface, #172633);
+  --color-surface-deep: var(--surface-deep, #091118);
+  --color-surface-raised: #1e3040;
+  --color-surface-raised: color-mix(in srgb, var(--surface, #172633) 88%, var(--text, #e8eef3));
+  --color-surface-code: var(--surface-deep, #091118);
+  --color-header-bg: rgba(23, 38, 51, 0.94);
+  --color-header-bg: color-mix(in srgb, var(--surface, #172633) 94%, transparent);
+
+  --color-text: var(--text, #e8eef3);
+  --color-text-soft: #cfd9e2;
+  --color-text-soft: color-mix(in srgb, var(--text, #e8eef3) 82%, var(--text-muted, #9fb0bd));
+  --color-text-muted: var(--text-muted, #9fb0bd);
+  --color-hidden-text: var(--text-muted, #9fb0bd);
+
+  --color-border: var(--border, rgba(232, 238, 243, 0.14));
+  --color-border-control: var(--border-control, #7c8b99);
+  --color-border-strong: var(--border-control, #7c8b99);
+
+  --color-accent: var(--accent, #7fb8dc);
+  --color-accent-hover: var(--accent-hover, #a6d1ec);
+  --color-accent-bright: var(--accent, #7fb8dc);
+  --color-accent-bg: rgba(127, 184, 220, 0.14);
+  --color-accent-bg: color-mix(in srgb, var(--accent, #7fb8dc) 14%, var(--surface, #172633));
+  --color-accent-border: rgba(127, 184, 220, 0.38);
+  --color-accent-border: color-mix(in srgb, var(--accent, #7fb8dc) 40%, var(--border, rgba(232, 238, 243, 0.14)));
+  --color-on-accent: var(--on-accent, #0f1a24);
+  --color-focus: var(--focus, #7fb8dc);
+
+  --color-risk: var(--danger, #fca5a5);
+  --color-risk-bar: var(--danger, #fca5a5);
+  --color-risk-bg: rgba(252, 165, 165, 0.14);
+  --color-risk-bg: color-mix(in srgb, var(--danger, #fca5a5) 14%, var(--surface, #172633));
+  --color-risk-border: rgba(252, 165, 165, 0.42);
+  --color-risk-border: color-mix(in srgb, var(--danger, #fca5a5) 42%, var(--border, rgba(232, 238, 243, 0.14)));
+
+  --color-friction: var(--warn, #fcd34d);
+  --color-friction-bar: var(--warn, #fcd34d);
+  --color-friction-bg: rgba(252, 211, 77, 0.14);
+  --color-friction-bg: color-mix(in srgb, var(--warn, #fcd34d) 14%, var(--surface, #172633));
+  --color-friction-border: rgba(252, 211, 77, 0.42);
+  --color-friction-border: color-mix(in srgb, var(--warn, #fcd34d) 42%, var(--border, rgba(232, 238, 243, 0.14)));
+
+  --color-trust: var(--ok, #6ee7b7);
+  --color-trust-bar: var(--ok, #6ee7b7);
+  --color-trust-bg: rgba(110, 231, 183, 0.14);
+  --color-trust-bg: color-mix(in srgb, var(--ok, #6ee7b7) 14%, var(--surface, #172633));
+  --color-trust-border: rgba(110, 231, 183, 0.42);
+  --color-trust-border: color-mix(in srgb, var(--ok, #6ee7b7) 42%, var(--border, rgba(232, 238, 243, 0.14)));
+
+  --color-info: var(--accent, #7fb8dc);
+  --color-info-bg: rgba(127, 184, 220, 0.14);
+  --color-info-bg: color-mix(in srgb, var(--accent, #7fb8dc) 14%, var(--surface, #172633));
+  --color-info-border: rgba(127, 184, 220, 0.4);
+  --color-info-border: color-mix(in srgb, var(--accent, #7fb8dc) 40%, var(--border, rgba(232, 238, 243, 0.14)));
+
+  --color-open: #fdba74;
+  --color-open-bar: #fdba74;
+  --color-open-bg: rgba(253, 186, 116, 0.14);
+  --color-open-bg: color-mix(in srgb, #fdba74 14%, var(--surface, #172633));
+  --color-open-border: rgba(253, 186, 116, 0.44);
+
+  --color-sentry-bg: var(--surface, #172633);
+  --color-sentry-bg: color-mix(in srgb, var(--accent, #7fb8dc) 6%, var(--surface, #172633));
+  --color-sentry-border: rgba(127, 184, 220, 0.34);
+  --color-sentry-border: color-mix(in srgb, var(--accent, #7fb8dc) 34%, var(--border, rgba(232, 238, 243, 0.14)));
+
+  --shadow-card: 0 10px 28px rgba(9, 17, 24, 0.45);
 }
 
 *, *::before, *::after {
@@ -153,23 +339,14 @@ html, body {
 }
 
 body {
-  font-family: var(--font-body);
+  font-family: var(--game-font-body);
   background-color: var(--color-bg);
-  background-image:
-    radial-gradient(ellipse 80% 42% at 50% -10%, rgba(56, 189, 248, 0.12), transparent 62%),
-    linear-gradient(rgba(148, 163, 184, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(148, 163, 184, 0.03) 1px, transparent 1px);
-  background-size: auto, 40px 40px, 40px 40px;
   color: var(--color-text);
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
-}
-
-html[data-theme='light'] body {
-  background-image:
-    radial-gradient(ellipse 80% 42% at 50% -10%, rgba(31, 95, 134, 0.09), transparent 62%),
-    linear-gradient(rgba(15, 23, 42, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(15, 23, 42, 0.03) 1px, transparent 1px);
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
 }
 
 h1, h2, h3, h4 {
@@ -179,28 +356,28 @@ h1, h2, h3, h4 {
 }
 
 a {
-  color: var(--color-accent-bright);
+  color: var(--color-accent);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 a:hover {
-  opacity: 0.9;
+  color: var(--color-accent-hover);
 }
 
 a:focus-visible,
 button:focus-visible {
   outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
 button {
-  font-family: var(--font-body);
+  font-family: var(--game-font-body);
   font-size: 0.95rem;
   font-weight: 600;
   padding: 0.625rem 1rem;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--color-border-control);
   background-color: var(--color-surface-raised);
   color: var(--color-text);
   cursor: pointer;
@@ -209,11 +386,11 @@ button {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.12s ease;
 }
 
 button:hover {
-  border-color: var(--color-accent-bright);
+  border-color: var(--color-accent);
   background-color: var(--color-accent-bg);
 }
 
@@ -229,22 +406,24 @@ button.primary {
 
 button.primary:hover {
   background-color: var(--color-accent-hover);
-  border-color: var(--color-accent-bright);
+  border-color: var(--color-accent-hover);
+  color: var(--color-on-accent);
 }
 
 button.ghost {
   background-color: transparent;
-  border-color: var(--color-border-strong);
-  color: var(--color-text-soft);
+  border-color: var(--color-border-control);
+  color: var(--color-text);
 }
 
 button.ghost:hover {
   color: var(--color-text);
-  background-color: var(--color-surface-raised);
+  border-color: var(--color-accent);
+  background-color: var(--color-accent-bg);
 }
 
 .mono {
-  font-family: var(--font-mono);
+  font-family: var(--game-font-mono);
 }
 
 .sr-only {

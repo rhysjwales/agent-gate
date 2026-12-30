@@ -12,6 +12,7 @@ import {
   pluralise,
 } from '../engine/state';
 import { el, svgEl, clear } from './utils';
+import { Theme, ThemeController } from './theme';
 import { GAME_DATA, EVIDENCE_DATA } from '../data/game-data';
 import {
   COMPANY_PACKS,
@@ -31,19 +32,41 @@ export class App {
   scrollEvidenceTab = false;
   showGuideDrawer = false;
   hasSeenHowItWorks = false;
-  theme: 'dark' | 'light' = 'dark';
+  themeController: ThemeController;
+  theme: Theme;
 
   constructor(engine: GameEngine, root: HTMLElement) {
     this.engine = engine;
     this.root = root;
-    document.documentElement.setAttribute('data-theme', this.theme);
+    this.themeController = new ThemeController();
+    this.theme = this.themeController.getActiveTheme();
+    this.themeController.onSystemThemeChange((nextTheme) => {
+      this.theme = nextTheme;
+      this.syncThemeButtons();
+    });
     this.render();
   }
 
   toggleTheme() {
-    this.theme = this.theme === 'dark' ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', this.theme);
-    this.render();
+    this.theme = this.themeController.toggle();
+    this.syncThemeButtons();
+  }
+
+  syncThemeButtons() {
+    const nextLabel = this.theme === 'dark' ? 'light' : 'dark';
+    const buttons = this.root.querySelectorAll<HTMLButtonElement>('button[data-theme-toggle]');
+    buttons.forEach((btn) => {
+      btn.setAttribute('aria-label', `Switch to ${nextLabel} theme`);
+      const variant = btn.dataset.themeToggle;
+      btn.textContent =
+        variant === 'long'
+          ? this.theme === 'dark'
+            ? 'Light Theme'
+            : 'Dark Theme'
+          : this.theme === 'dark'
+            ? 'Light'
+            : 'Dark';
+    });
   }
 
   resetDeskViewState() {
@@ -171,20 +194,20 @@ export class App {
       [
         svgEl('path', {
           d: 'M32 4L56 14V31C56 46 45.6 56.8 32 61C18.4 56.8 8 46 8 31V14L32 4Z',
-          fill: '#0f2540',
-          stroke: '#38bdf8',
+          fill: 'var(--color-surface-deep)',
+          stroke: 'var(--color-accent)',
           'stroke-width': '2.5',
         }),
         svgEl('path', {
           d: 'M22 44V28C22 22.5 26.5 18 32 18C37.5 18 42 22.5 42 28V44',
-          stroke: '#34d399',
+          stroke: 'var(--color-trust)',
           'stroke-width': '3',
           'stroke-linecap': 'round',
         }),
-        svgEl('circle', { cx: '32', cy: '28', r: '4', fill: '#38bdf8' }),
+        svgEl('circle', { cx: '32', cy: '28', r: '4', fill: 'var(--color-accent)' }),
         svgEl('path', {
           d: 'M26 39H38',
-          stroke: '#93c5fd',
+          stroke: 'var(--color-accent)',
           'stroke-width': '2.5',
           'stroke-linecap': 'round',
         }),
@@ -240,7 +263,11 @@ export class App {
 
   renderDispatchSignalSvg(severity: 'elevated' | 'high' | 'critical'): SVGElement {
     const color =
-      severity === 'critical' ? '#f87171' : severity === 'high' ? '#fbbf24' : '#38bdf8';
+      severity === 'critical'
+        ? 'var(--color-risk)'
+        : severity === 'high'
+          ? 'var(--color-friction)'
+          : 'var(--color-accent)';
     return svgEl(
       'svg',
       { class: 'dispatch-icon', viewBox: '0 0 36 36', fill: 'none', 'aria-hidden': 'true' },
@@ -253,15 +280,15 @@ export class App {
   }
 
   renderSentryAvatarSvg(uncertain: boolean): SVGElement {
-    const stroke = uncertain ? '#fbbf24' : '#38bdf8';
-    const core = uncertain ? '#fbbf24' : '#34d399';
+    const stroke = uncertain ? 'var(--color-friction)' : 'var(--color-accent)';
+    const core = uncertain ? 'var(--color-friction)' : 'var(--color-trust)';
     return svgEl(
       'svg',
       { width: '26', height: '26', viewBox: '0 0 32 32', fill: 'none', 'aria-hidden': 'true' },
       [
         svgEl('polygon', {
           points: '16,2 28,9 28,23 16,30 4,23 4,9',
-          fill: '#0b1628',
+          fill: 'var(--color-surface-deep)',
           stroke,
           'stroke-width': '2',
         }),
@@ -273,10 +300,10 @@ export class App {
 
   renderGradeIconSvg(grade: DecisionGrade): SVGElement {
     const colorMap: Record<DecisionGrade, string> = {
-      best: '#34d399',
-      good: '#38bdf8',
-      poor: '#fbbf24',
-      fail: '#f87171',
+      best: 'var(--color-trust)',
+      good: 'var(--color-accent)',
+      poor: 'var(--color-friction)',
+      fail: 'var(--color-risk)',
     };
     const stroke = colorMap[grade];
     if (grade === 'best' || grade === 'good') {
@@ -334,13 +361,13 @@ export class App {
         [
           svgEl('path', {
             d: 'M32 5L55 15V31C55 45.5 45 55.8 32 60C19 55.8 9 45.5 9 31V15L32 5Z',
-            fill: 'rgba(16, 185, 129, 0.16)',
-            stroke: '#34d399',
+            fill: 'var(--color-trust-bg)',
+            stroke: 'var(--color-trust)',
             'stroke-width': '2.8',
           }),
           svgEl('path', {
             d: 'M22 33L29 40L44 24',
-            stroke: '#34d399',
+            stroke: 'var(--color-trust)',
             'stroke-width': '3.5',
             'stroke-linecap': 'round',
             'stroke-linejoin': 'round',
@@ -355,18 +382,18 @@ export class App {
         [
           svgEl('path', {
             d: 'M32 5L55 15V31C55 45.5 45 55.8 32 60C19 55.8 9 45.5 9 31V15L32 5Z',
-            fill: 'rgba(56, 189, 248, 0.14)',
-            stroke: '#38bdf8',
+            fill: 'var(--color-accent-bg)',
+            stroke: 'var(--color-accent)',
             'stroke-width': '2.8',
           }),
           svgEl('path', {
             d: 'M20 32H44',
-            stroke: '#38bdf8',
+            stroke: 'var(--color-accent)',
             'stroke-width': '3.2',
             'stroke-linecap': 'round',
           }),
-          svgEl('circle', { cx: '24', cy: '25', r: '3', fill: '#38bdf8' }),
-          svgEl('circle', { cx: '40', cy: '39', r: '3', fill: '#93c5fd' }),
+          svgEl('circle', { cx: '24', cy: '25', r: '3', fill: 'var(--color-accent)' }),
+          svgEl('circle', { cx: '40', cy: '39', r: '3', fill: 'var(--color-accent)' }),
         ]
       );
     }
@@ -381,18 +408,18 @@ export class App {
             width: '36',
             height: '28',
             rx: '5',
-            fill: 'rgba(245, 158, 11, 0.16)',
-            stroke: '#fbbf24',
+            fill: 'var(--color-friction-bg)',
+            stroke: 'var(--color-friction)',
             'stroke-width': '2.8',
           }),
           svgEl('path', {
             d: 'M22 28V20C22 14.5 26.5 10 32 10C37.5 10 42 14.5 42 20V28',
-            stroke: '#fbbf24',
+            stroke: 'var(--color-friction)',
             'stroke-width': '3.2',
             'stroke-linecap': 'round',
           }),
-          svgEl('circle', { cx: '32', cy: '41', r: '3.5', fill: '#fbbf24' }),
-          svgEl('path', { d: 'M32 44V49', stroke: '#fbbf24', 'stroke-width': '2.6', 'stroke-linecap': 'round' }),
+          svgEl('circle', { cx: '32', cy: '41', r: '3.5', fill: 'var(--color-friction)' }),
+          svgEl('path', { d: 'M32 44V49', stroke: 'var(--color-friction)', 'stroke-width': '2.6', 'stroke-linecap': 'round' }),
         ]
       );
     }
@@ -403,18 +430,18 @@ export class App {
         [
           svgEl('path', {
             d: 'M32 7L57 52H7L32 7Z',
-            fill: 'rgba(249, 115, 22, 0.16)',
-            stroke: '#fb923c',
+            fill: 'var(--color-open-bg)',
+            stroke: 'var(--color-open)',
             'stroke-width': '2.8',
             'stroke-linejoin': 'round',
           }),
           svgEl('path', {
             d: 'M32 23V37',
-            stroke: '#fb923c',
+            stroke: 'var(--color-open)',
             'stroke-width': '3.4',
             'stroke-linecap': 'round',
           }),
-          svgEl('circle', { cx: '32', cy: '44.5', r: '2.4', fill: '#fb923c' }),
+          svgEl('circle', { cx: '32', cy: '44.5', r: '2.4', fill: 'var(--color-open)' }),
         ]
       );
     }
@@ -424,13 +451,13 @@ export class App {
       [
         svgEl('path', {
           d: 'M32 5L55 15V31C55 45.5 45 55.8 32 60C19 55.8 9 45.5 9 31V15L32 5Z',
-          fill: 'rgba(239, 68, 68, 0.2)',
-          stroke: '#f87171',
+          fill: 'var(--color-risk-bg)',
+          stroke: 'var(--color-risk)',
           'stroke-width': '2.8',
         }),
         svgEl('path', {
           d: 'M23 23L41 41M41 23L23 41',
-          stroke: '#f87171',
+          stroke: 'var(--color-risk)',
           'stroke-width': '3.6',
           'stroke-linecap': 'round',
         }),
@@ -487,6 +514,7 @@ export class App {
               {
                 type: 'button',
                 className: 'theme-toggle',
+                'data-theme-toggle': 'short',
                 'aria-label': `Switch to ${this.theme === 'dark' ? 'light' : 'dark'} theme`,
                 onclick: () => this.toggleTheme(),
               },
@@ -819,6 +847,7 @@ export class App {
           {
             type: 'button',
             className: 'theme-toggle',
+            'data-theme-toggle': 'long',
             'aria-label': `Switch to ${this.theme === 'dark' ? 'light' : 'dark'} theme`,
             onclick: () => this.toggleTheme(),
           },
@@ -955,6 +984,7 @@ export class App {
           {
             type: 'button',
             className: 'theme-toggle',
+            'data-theme-toggle': 'long',
             'aria-label': `Switch to ${this.theme === 'dark' ? 'light' : 'dark'} theme`,
             onclick: () => this.toggleTheme(),
           },
