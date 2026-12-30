@@ -2,9 +2,19 @@
 
 Agent Gate is a browser game about protecting a company that uses AI helpers. You decide who can access what, and try to keep the company safe without stopping people from working.
 
+[**Play it**](https://rhysj.wales/tools/agent-gate/) | [Read the case study](https://rhysj.wales/tools/agent-gate/case-study/) | [More of my work on rhysj.wales](https://rhysj.wales)
+
 ![Agent Gate showing a request from an AI helper](docs/agent-gate.png)
 
 **Status:** Stage 1: Severn Valley playable, more companies coming.
+
+## Why it matters
+
+AI agents have their own accounts and permissions, just like staff and service accounts. This game puts the player in charge of deciding how much access those agents get, without getting in the way of normal work.
+
+## What this project shows
+
+TypeScript without a front-end framework, separating game rules from the interface, writing automated tests with Vitest, and explaining identity security to people who don't work in IT.
 
 ## Your role
 
