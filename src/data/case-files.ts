@@ -171,12 +171,6 @@ export const CASE_FILES: CaseFile[] = [
         publishedDate: '25 January 2024',
         url: 'https://www.microsoft.com/en-us/security/blog/2024/01/25/midnight-blizzard-guidance-for-responders-on-nation-state-attack/',
       },
-      {
-        title: 'NIST SP 800-207: Zero Trust Architecture',
-        publisher: 'NIST',
-        publishedDate: 'August 2020',
-        url: 'https://csrc.nist.gov/pubs/sp/800/207/final',
-      },
     ],
   },
   {

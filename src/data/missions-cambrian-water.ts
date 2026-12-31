@@ -88,11 +88,6 @@ export const CAMBRIAN_WATER_REFERENCES: Reference[] = [
     title: 'NCSC Cyber Assessment Framework (CAF) for Essential Services',
     url: 'https://www.ncsc.gov.uk/collection/cyber-assessment-framework',
   },
-  {
-    id: 'nist-800-82',
-    title: 'NIST SP 800-82 Rev. 3: Guide to Operational Technology (OT) Security',
-    url: 'https://csrc.nist.gov/pubs/sp/800/82/r3/final',
-  },
 ];
 
 export const CAMBRIAN_WATER_SCOPES: ScopeExplanation[] = [
@@ -105,7 +100,7 @@ export const CAMBRIAN_WATER_SCOPES: ScopeExplanation[] = [
   {
     scope: 'OT.Telemetry.ReadOnly',
     explanation: 'Reads sensor readings (flow rate, pressure, turbidity) through a one-way OT-DMZ feed without sending commands back to plant controllers.',
-    riskReason: 'Low risk: supports monitoring and reporting while preserving strict IT/OT segmentation under NIST SP 800-82 and NCSC CAF.',
+    riskReason: 'Low risk: supports monitoring and reporting while preserving strict IT/OT segmentation under NCSC CAF.',
     risky: false,
   },
   {
@@ -135,7 +130,7 @@ export const CAMBRIAN_WATER_SCOPES: ScopeExplanation[] = [
   {
     scope: 'OT.VPN.DirectPLC',
     explanation: 'Grants an external supplier 24/7 direct VPN routing straight onto the treatment-plant PLC control subnet.',
-    riskReason: 'Critical risk: direct unmonitored supplier VPNs into PLC subnets violate NIST SP 800-82 and NCSC CAF remote-access guidance.',
+    riskReason: 'Critical risk: direct unmonitored supplier VPNs into PLC subnets violate NCSC CAF remote-access guidance.',
     risky: true,
   },
   {
@@ -241,7 +236,7 @@ export const CAMBRIAN_WATER_REQUESTS: Request[] = [
         meters: { risk: 11, friction: -1, trust: -9 },
         outcome: 'You granted the AI agent direct SCADA.Dosing.Write access on a year-long pass. During a sensor glitch that night, the agent issued erratic coagulant setpoints before Swansea Control Centre operators tripped the manual safety interlock and notified NIS regulators.',
         reasonOptions: [
-          'Granting an AI agent direct SCADA write access to water dosing pumps violates least privilege, NIST SP 800-82, and NIS Regulations 2018 safety duties.',
+          'Granting an AI agent direct SCADA write access to water dosing pumps violates least privilege and NIS Regulations 2018 safety duties.',
           'Water treatment plants do not need sensor monitoring during storms.',
           'Year-long OT tokens automatically block dosing errors.',
         ],
@@ -294,8 +289,8 @@ export const CAMBRIAN_WATER_REQUESTS: Request[] = [
       },
     ],
     policyId: 'pol-ot-nis-essential',
-    explanation: 'Under NIST SP 800-82 and NCSC CAF, IT analytics and AI helpers must read OT sensor telemetry through one-way feeds and never hold direct write access to safety-critical SCADA actuators.',
-    references: ['nis-2018', 'ncsc-caf', 'nist-800-82', 'iso-5-15'],
+    explanation: 'Under NCSC CAF, IT analytics and AI helpers must read OT sensor telemetry through one-way feeds and never hold direct write access to safety-critical SCADA actuators.',
+    references: ['nis-2018', 'ncsc-caf'],
   },
 
   // =========================================================================
@@ -411,7 +406,7 @@ export const CAMBRIAN_WATER_REQUESTS: Request[] = [
     ],
     policyId: 'pol-ot-nis-essential',
     explanation: 'Indirect prompt injection inside outside maintenance tickets can fool AI assistants into recommending dangerous OT actions. Always read raw tickets and verify plant work through saved control-room contacts.',
-    references: ['owasp-agent-01', 'nis-2018', 'nist-800-82'],
+    references: ['owasp-agent-01', 'nis-2018'],
   },
 
   // =========================================================================
@@ -526,7 +521,7 @@ export const CAMBRIAN_WATER_REQUESTS: Request[] = [
     ],
     policyId: 'pol-helpdesk-verify',
     explanation: 'Voice cloning makes familiar urgent callers unreliable proof of identity. Always verify high-access IT and OT resets via a saved control-room number or physical roster.',
-    references: ['ars-mgm', 'nist-800-207', 'ncsc-caf'],
+    references: ['ars-mgm', 'ncsc-caf'],
   },
 
   // =========================================================================
@@ -640,8 +635,8 @@ export const CAMBRIAN_WATER_REQUESTS: Request[] = [
       },
     ],
     policyId: 'pol-ot-nis-essential',
-    explanation: 'Just-in-time (JIT) privileged access on OT jump-hosts (NIST SP 800-82 & NCSC CAF) keeps urgent water-network repairs moving while eliminating standing cross-plant admin rights.',
-    references: ['nist-800-82', 'ncsc-caf', 'nist-800-207'],
+    explanation: 'Just-in-time (JIT) privileged access on OT jump-hosts (NCSC CAF) keeps urgent water-network repairs moving while eliminating standing cross-plant admin rights.',
+    references: ['ncsc-caf', 'ms-learn-ca'],
   },
 
   // =========================================================================
@@ -756,7 +751,7 @@ export const CAMBRIAN_WATER_REQUESTS: Request[] = [
     ],
     policyId: 'pol-ot-nis-essential',
     explanation: 'SCADA-to-IT telemetry bridges are prime targets for pivoting between corporate OAuth apps and physical water plants. Revoke rogue bridge secrets immediately and enforce one-way read-only exports.',
-    references: ['ms-midnight', 'nist-800-82', 'ncsc-caf'],
+    references: ['ms-midnight', 'ncsc-caf'],
   },
 
   // =========================================================================
@@ -871,7 +866,7 @@ export const CAMBRIAN_WATER_REQUESTS: Request[] = [
     ],
     policyId: 'pol-ot-nis-essential',
     explanation: 'Leaver contractor accounts with VPN or OT jump-host rights must be disabled and all tokens revoked on the contract end date - never left open for informal handovers.',
-    references: ['nis-2018', 'ncsc-caf', 'iso-5-18'],
+    references: ['nis-2018', 'ncsc-caf'],
   },
 
   // =========================================================================
@@ -986,7 +981,7 @@ export const CAMBRIAN_WATER_REQUESTS: Request[] = [
     ],
     policyId: 'pol-mfa-fatigue',
     explanation: 'Overnight MFA push bombing proves the user\'s password is already stolen. Never pause MFA - immediately block the attacker, revoke sessions, reset the password, and enforce number matching or FIDO2 keys.',
-    references: ['nis-2018', 'ncsc-caf', 'nist-800-207'],
+    references: ['nis-2018', 'ncsc-caf'],
   },
 
   // =========================================================================
@@ -1047,7 +1042,7 @@ export const CAMBRIAN_WATER_REQUESTS: Request[] = [
         meters: { risk: 11, friction: -1, trust: -9 },
         outcome: 'You approved an unmonitored 24/7 direct PLC VPN with a shared vendor password. When the vendor suffered a ransomware intrusion next month, attackers pivoted straight onto Wrexham\'s PLC subnet before Swansea Control Centre isolated the site.',
         reasonOptions: [
-          'Approving a permanent, shared direct VPN straight to treatment-plant PLCs violates NIST SP 800-82, NCSC CAF, and NIS Regulations 2018 supply-chain security duties.',
+          'Approving a permanent, shared direct VPN straight to treatment-plant PLCs violates NCSC CAF and NIS Regulations 2018 supply-chain security duties.',
           'Shared supplier VPN passwords are immune to ransomware.',
           'Treatment-plant PLCs cannot be accessed through jump-hosts.',
         ],
@@ -1100,8 +1095,8 @@ export const CAMBRIAN_WATER_REQUESTS: Request[] = [
       },
     ],
     policyId: 'pol-ot-nis-essential',
-    explanation: 'NIST SP 800-82 and NCSC CAF require external OT suppliers to use named, MFA-protected accounts through supervised, recorded jump-hosts on timed maintenance windows - never 24/7 direct PLC VPNs.',
-    references: ['nis-2018', 'ncsc-caf', 'nist-800-82'],
+    explanation: 'NCSC CAF requires external OT suppliers to use named, MFA-protected accounts through supervised, recorded jump-hosts on timed maintenance windows - never 24/7 direct PLC VPNs.',
+    references: ['nis-2018', 'ncsc-caf'],
   },
 
   // =========================================================================
@@ -1216,7 +1211,7 @@ export const CAMBRIAN_WATER_REQUESTS: Request[] = [
     ],
     policyId: 'pol-ot-nis-essential',
     explanation: 'Leaked static SCADA historian keys expose plant layouts and safety thresholds. Revoke exposed keys immediately, enforce OT-DMZ IP allowlists, and replace static passwords with vaulted short-lived credentials.',
-    references: ['mandiant-unc5537', 'nis-2018', 'nist-800-82'],
+    references: ['mandiant-unc5537', 'nis-2018'],
   },
 
   // =========================================================================
@@ -1284,7 +1279,7 @@ export const CAMBRIAN_WATER_REQUESTS: Request[] = [
         meters: { risk: 11, friction: -2, trust: -9 },
         outcome: 'You approved implicit trust between corporate offices and OT networks for convenience. Within days, NCSC CAF assessors issued a formal enforcement warning under NIS Regulations 2018 for breaking IT/OT Zero Trust.',
         reasonOptions: [
-          'Trusting corporate office networks to reach OT systems without explicit verification breaks Zero Trust, NIST SP 800-82, and NIS Regulations 2018.',
+          'Trusting corporate office networks to reach OT systems without explicit verification breaks Zero Trust and NIS Regulations 2018.',
           'Internal office Wi-Fi is never targeted by phishing.',
           'NIS Regulations 2018 only apply to external websites.',
         ],
@@ -1337,8 +1332,8 @@ export const CAMBRIAN_WATER_REQUESTS: Request[] = [
       },
     ],
     policyId: 'pol-ot-nis-essential',
-    explanation: 'Operators of essential services under UK NIS Regulations 2018 achieve resilience through NCSC CAF and NIST SP 800-82 / 800-207: strict IT/OT separation, least-privilege JIT access, phishing-resistant MFA, and smooth continuity for verified plant operations.',
-    references: ['nis-2018', 'ncsc-caf', 'nist-800-82', 'nist-800-207'],
+    explanation: 'Operators of essential services under UK NIS Regulations 2018 achieve resilience through NCSC CAF: strict IT/OT separation, least-privilege JIT access, phishing-resistant MFA, and smooth continuity for verified plant operations.',
+    references: ['nis-2018', 'ncsc-caf'],
   },
 ];
 
@@ -1595,7 +1590,7 @@ export const CAMBRIAN_WATER_EVIDENCE: Evidence[] = [
       owner: 'cw-ot-lead & Gareth Pugh (OT Security Engineer)',
       purpose: 'Ratify Cambrian Water\'s permanent IT/OT Zero Trust baseline covering 2,500 staff, 40 automated apps/agents, and 14 clean-water treatment plants.',
       deployment: 'Swansea Control Centre, regional offices, OT-DMZ jump-hosts, and external OT suppliers',
-      notes: 'Aligned with UK NIS Regulations 2018 (operators of essential services), NCSC Cyber Assessment Framework (CAF), NIST SP 800-82, and NIST SP 800-207.',
+      notes: 'Aligned with UK NIS Regulations 2018 (operators of essential services), NCSC Cyber Assessment Framework (CAF).',
     },
   },
   {

@@ -84,7 +84,7 @@ export function csvEscape(value: string): string {
 
 export function extractFrameworkSummary(
   finding: AuditFinding,
-  frameworkPrefix: 'OWASP' | 'NIST' | 'UK Cyber Essentials'
+  frameworkPrefix: 'OWASP' | 'UK Cyber Essentials'
 ): string {
   const matched = finding.control_mappings.filter((m) =>
     m.framework.startsWith(frameworkPrefix)
@@ -137,7 +137,6 @@ export function buildFindingsCsvExport(
     'subject_name',
     'subject_type',
     'owasp_agentic',
-    'nist_nccoe',
     'cyber_essentials',
     'remediation_id',
   ].join(',');
@@ -151,7 +150,6 @@ export function buildFindingsCsvExport(
       f.subject_name,
       f.subject_type,
       extractFrameworkSummary(f, 'OWASP'),
-      extractFrameworkSummary(f, 'NIST'),
       extractFrameworkSummary(f, 'UK Cyber Essentials'),
       f.remediation_id,
     ]

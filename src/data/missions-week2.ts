@@ -237,7 +237,7 @@ export const WEEK2_REQUESTS: Request[] = [
     ],
     policyId: 'pol-jit-admin',
     explanation: 'Just-in-time (JIT) admin elevation gives IT the exact powers needed for an approved maintenance window and switches them off automatically afterwards.',
-    references: ['ms-learn-pim', 'iso-5-18', 'nist-800-207'],
+    references: ['ms-learn-pim', 'ms-learn-ca'],
   },
   {
     id: 'req-m4-2',
@@ -346,7 +346,7 @@ export const WEEK2_REQUESTS: Request[] = [
     ],
     policyId: 'pol-jit-admin',
     explanation: 'Every elevation check is also a chance to spot old permanent roles that nobody uses anymore. Replace standing privileges with short-term access tied to a change ticket.',
-    references: ['ms-learn-pim', 'iso-5-18'],
+    references: ['ms-learn-pim', 'ms-learn-ca'],
   },
   {
     id: 'req-m4-3',
@@ -454,8 +454,8 @@ export const WEEK2_REQUESTS: Request[] = [
       },
     ],
     policyId: 'pol-jit-admin',
-    explanation: 'Shared permanent admin accounts erase accountability (ISO/IEC 27001 Annex A 5.18). Give named users short-term, tightly scoped elevation instead.',
-    references: ['iso-5-18', 'ms-learn-pim', 'nist-800-207'],
+    explanation: 'Shared permanent admin accounts erase accountability. Give named users short-term, tightly scoped elevation instead.',
+    references: ['ms-learn-pim', 'ms-learn-ca'],
   },
   {
     id: 'req-m4-4',
@@ -564,7 +564,7 @@ export const WEEK2_REQUESTS: Request[] = [
     ],
     policyId: 'pol-jit-admin',
     explanation: 'Even genuine technical fixes should use a quick change ticket and a short, expiring admin window rather than permanent live database access.',
-    references: ['ms-learn-pim', 'iso-5-18', 'nist-800-207'],
+    references: ['ms-learn-pim', 'ms-learn-ca'],
   },
   {
     id: 'req-m4-5',
@@ -673,7 +673,7 @@ export const WEEK2_REQUESTS: Request[] = [
     ],
     policyId: 'pol-jit-admin',
     explanation: 'Protecting backup admin rights with on-demand short-term elevation (PIM) stops everyday account compromises from wiping out company recovery copies.',
-    references: ['ms-learn-pim', 'iso-5-18', 'nist-800-207'],
+    references: ['ms-learn-pim', 'ms-learn-ca'],
   },
 
   // =========================================================================
@@ -787,7 +787,7 @@ export const WEEK2_REQUESTS: Request[] = [
     ],
     policyId: 'pol-access-review',
     explanation: 'Conflicting roles (separation of duties) ensure no single account can both create a supplier and pay it. Keep genuine daily roles and strip temporary extras once cover ends.',
-    references: ['iso-5-18', 'iso-5-15'],
+    references: ['owasp-agent-01', 'ms-learn-ca'],
   },
   {
     id: 'req-6-2',
@@ -896,7 +896,7 @@ export const WEEK2_REQUESTS: Request[] = [
     ],
     policyId: 'pol-access-review',
     explanation: 'Dormant accounts are a favourite attacker hiding spot because nobody notices odd sign-ins. Disable unused accounts promptly during quarterly reviews.',
-    references: ['iso-5-18', 'nist-800-207'],
+    references: ['owasp-agent-01', 'ms-learn-ca'],
   },
   {
     id: 'req-6-3',
@@ -1005,7 +1005,7 @@ export const WEEK2_REQUESTS: Request[] = [
     ],
     policyId: 'pol-access-review',
     explanation: 'Third-party accounts with no active contract are a common breach entry point. Always revoke expired vendor access and recreate it on a timer if new work is signed.',
-    references: ['iso-5-18', 'nist-800-207'],
+    references: ['owasp-agent-01', 'ms-learn-ca'],
   },
   {
     id: 'req-6-4',
@@ -1114,7 +1114,7 @@ export const WEEK2_REQUESTS: Request[] = [
     ],
     policyId: 'pol-access-review',
     explanation: 'Access creep happens when temporary holiday or maternity cover is never removed. Strip leftover roles promptly while keeping the staff member\'s genuine job access.',
-    references: ['iso-5-18', 'iso-5-15'],
+    references: ['owasp-agent-01', 'ms-learn-ca'],
   },
   {
     id: 'req-6-5',
@@ -1223,7 +1223,7 @@ export const WEEK2_REQUESTS: Request[] = [
     ],
     policyId: 'pol-access-review',
     explanation: 'Good access reviews are surgical: strip unused admin powers and risky extras while keeping the exact access staff rely on to get their shift done.',
-    references: ['iso-5-18', 'nist-800-207'],
+    references: ['owasp-agent-01', 'ms-learn-ca'],
   },
 ];
 

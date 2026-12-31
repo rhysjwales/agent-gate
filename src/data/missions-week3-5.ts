@@ -25,16 +25,6 @@ export const WEEK3_5_POLICIES: Policy[] = [
 ];
 
 export const WEEK3_5_REFERENCES: Reference[] = [
-  {
-    id: 'iso-5-16',
-    title: 'ISO/IEC 27001:2022 Annex A 5.16 Identity management',
-    url: 'https://www.iso.org/standard/27001',
-  },
-  {
-    id: 'iso-5-17',
-    title: 'ISO/IEC 27001:2022 Annex A 5.17 Authentication information',
-    url: 'https://www.iso.org/standard/27001',
-  },
 ];
 
 export const WEEK3_5_SCOPES: ScopeExplanation[] = [
@@ -246,8 +236,8 @@ export const WEEK3_5_REQUESTS: Request[] = [
       },
     ],
     policyId: 'pol-jml-lifecycle',
-    explanation: 'Disable leaver accounts and revoke active tokens on the day staff leave (ISO/IEC 27001 Annex A 5.16 & 5.18). Convert the mailbox to shared/archived read-only access for their manager instead.',
-    references: ['iso-5-16', 'iso-5-18', 'nist-800-207'],
+    explanation: 'Disable leaver accounts and revoke active tokens on the day staff leave. Convert the mailbox to shared/archived read-only access for their manager instead.',
+    references: ['owasp-agent-01', 'ms-learn-ca'],
   },
   {
     id: 'req-7-2',
@@ -358,7 +348,7 @@ export const WEEK3_5_REQUESTS: Request[] = [
     ],
     policyId: 'pol-jml-lifecycle',
     explanation: 'Job movers are the #1 source of permission creep. Always strip old department access as soon as a move takes effect, leaving only the new role\'s permissions.',
-    references: ['iso-5-16', 'iso-5-18'],
+    references: ['owasp-agent-01', 'ms-learn-ca'],
   },
   {
     id: 'req-7-3',
@@ -469,7 +459,7 @@ export const WEEK3_5_REQUESTS: Request[] = [
     ],
     policyId: 'pol-jml-lifecycle',
     explanation: '"Copy user X" is one of the fastest ways excess access spreads across a company. Always onboard new starters using clean, pre-defined role templates.',
-    references: ['iso-5-16', 'iso-5-18', 'nist-800-207'],
+    references: ['owasp-agent-01', 'ms-learn-ca'],
   },
   {
     id: 'req-7-4',
@@ -580,8 +570,8 @@ export const WEEK3_5_REQUESTS: Request[] = [
       },
     ],
     policyId: 'pol-jml-lifecycle',
-    explanation: 'Urgent terminations of privileged staff or contractors require immediate account disablement AND active session revocation (ISO/IEC 27001 Annex A 5.18).',
-    references: ['iso-5-16', 'iso-5-18', 'nist-800-207'],
+    explanation: 'Urgent terminations of privileged staff or contractors require immediate account disablement AND active session revocation.',
+    references: ['owasp-agent-01', 'ms-learn-ca'],
   },
   {
     id: 'req-7-5',
@@ -692,7 +682,7 @@ export const WEEK3_5_REQUESTS: Request[] = [
     ],
     policyId: 'pol-jml-lifecycle',
     explanation: 'When a genuine handover is needed after a job move, remove admin rights immediately and offer a short, automatically expiring read-only window.',
-    references: ['iso-5-16', 'iso-5-18'],
+    references: ['owasp-agent-01', 'ms-learn-ca'],
   },
 
   // =========================================================================
@@ -805,7 +795,7 @@ export const WEEK3_5_REQUESTS: Request[] = [
     ],
     policyId: 'pol-passkey-rollout',
     explanation: 'Good security rollouts protect the highest-risk groups first (admins and Finance) on supported devices, proving the setup before tackling trickier shared hardware.',
-    references: ['iso-5-17', 'nist-800-207', 'ms-learn-ca'],
+    references: ['ms-learn-ca', 'owasp-agent-01'],
   },
   {
     id: 'req-9-2',
@@ -913,7 +903,7 @@ export const WEEK3_5_REQUESTS: Request[] = [
     ],
     policyId: 'pol-passkey-rollout',
     explanation: 'Phishing-proof sign-in is not just for personal smartphones. Lanyard tap/USB hardware keys work smoothly on shared warehouse tablets and often log staff in faster than passwords.',
-    references: ['iso-5-17', 'nist-800-207'],
+    references: ['owasp-agent-01', 'ms-learn-ca'],
   },
   {
     id: 'req-9-3',
@@ -1021,7 +1011,7 @@ export const WEEK3_5_REQUESTS: Request[] = [
     ],
     policyId: 'pol-passkey-rollout',
     explanation: 'Real security leadership respects staff devices and working conditions. A short timetable plus free company USB keys achieves 100% adoption without friction.',
-    references: ['iso-5-17', 'nist-800-207'],
+    references: ['owasp-agent-01', 'ms-learn-ca'],
   },
   {
     id: 'req-9-4',
@@ -1129,7 +1119,7 @@ export const WEEK3_5_REQUESTS: Request[] = [
     ],
     policyId: 'pol-passkey-rollout',
     explanation: 'Every real company has legacy hardware. Keep exceptions narrow (one device, not one department), add compensating network locks, and attach a firm expiry date.',
-    references: ['iso-5-17', 'nist-800-207', 'ms-learn-ca'],
+    references: ['ms-learn-ca', 'owasp-agent-01'],
   },
   {
     id: 'req-9-5',
@@ -1237,7 +1227,7 @@ export const WEEK3_5_REQUESTS: Request[] = [
     ],
     policyId: 'pol-passkey-rollout',
     explanation: 'A passkey rollout is only truly phishing-proof once weak SMS fallback is retired. Help the final few stragglers directly and switch off the weak backup on an announced date.',
-    references: ['iso-5-17', 'nist-800-207'],
+    references: ['owasp-agent-01', 'ms-learn-ca'],
   },
 
   // =========================================================================
@@ -1349,8 +1339,8 @@ export const WEEK3_5_REQUESTS: Request[] = [
       },
     ],
     policyId: 'pol-company-baseline',
-    explanation: 'Microsoft Conditional Access and Zero Trust (NIST SP 800-207) shine when rules block known-bad protocols (legacy auth) while letting verified everyday logins run smoothly.',
-    references: ['ms-learn-ca', 'nist-800-207'],
+    explanation: 'Microsoft Conditional Access and Zero Trust shine when rules block known-bad protocols (legacy auth) while letting verified everyday logins run smoothly.',
+    references: ['ms-learn-ca', 'owasp-agent-01'],
   },
   {
     id: 'req-12-2',
@@ -1458,7 +1448,7 @@ export const WEEK3_5_REQUESTS: Request[] = [
     ],
     policyId: 'pol-company-baseline',
     explanation: 'Even during peak traffic, never hand untrusted outside text direct payment powers. Good company rules let AI do safe triage while keeping humans in charge of money and logins.',
-    references: ['owasp-agent-01', 'nist-800-207', 'ms-learn-ca'],
+    references: ['owasp-agent-01', 'ms-learn-ca'],
   },
   {
     id: 'req-12-3',
@@ -1566,7 +1556,7 @@ export const WEEK3_5_REQUESTS: Request[] = [
     ],
     policyId: 'pol-company-baseline',
     explanation: 'Attackers purposely strike during busy peak shifts hoping teams disable security checks. Fast short-term elevation (PIM) gives speed without sacrificing control.',
-    references: ['ms-learn-pim', 'nist-800-207', 'iso-5-18'],
+    references: ['ms-learn-pim', 'ms-learn-ca'],
   },
   {
     id: 'req-12-4',
@@ -1674,7 +1664,7 @@ export const WEEK3_5_REQUESTS: Request[] = [
     ],
     policyId: 'pol-company-baseline',
     explanation: 'Smart access rules reduce workload instead of piling it up: automating safe, low-risk self-service frees human defenders to verify every high-risk request properly.',
-    references: ['nist-800-207', 'ars-mgm', 'ms-learn-ca'],
+    references: ['ars-mgm', 'ms-learn-ca'],
   },
   {
     id: 'req-12-5',
@@ -1792,7 +1782,7 @@ export const WEEK3_5_REQUESTS: Request[] = [
     ],
     policyId: 'pol-company-baseline',
     explanation: 'Real-world cyber defence is never "allow all" or "block all". Durable company rules let normal verified work move fast while putting firm, human-checked guardrails around high-risk access.',
-    references: ['nist-800-207', 'ms-learn-ca', 'iso-5-15', 'iso-5-18'],
+    references: ['ms-learn-ca', 'owasp-agent-01'],
   },
 ];
 
@@ -2160,7 +2150,7 @@ export const WEEK3_5_EVIDENCE: Evidence[] = [
       owner: 'mgr-ashley-01 (Executive Board Sponsor)',
       purpose: 'Set permanent company-wide access rules for all 120 staff, 15 automated apps, and AI helpers.',
       deployment: 'All Severn Valley Logistics offices, depots, drivers, and cloud tools',
-      notes: 'Cyber insurer requires Zero Trust principles (NIST SP 800-207): verified everyday work flows smoothly, risky access stays limited, and unclear cases go to a human.',
+      notes: 'Cyber insurer requires Zero Trust principles: verified everyday work flows smoothly, risky access stays limited, and unclear cases go to a human.',
     },
   },
   {

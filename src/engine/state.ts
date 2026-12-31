@@ -818,6 +818,8 @@ export class GameEngine {
       this.openPractice();
     } else if (target === 'audit') {
       this.openAudit();
+    } else if (target === 'recruiter') {
+      this.startRecruiterMode();
     } else if (target === 'daily') {
       this.startDailyChallenge(options?.dailyDateOverride);
     } else if (target === 'endless') {

@@ -7096,3 +7096,40 @@ button:disabled:active,
     grid-template-columns: 1fr;
   }
 }
+
+.recruiter-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
+}
+.recruiter-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md, 8px);
+  color: var(--color-text-soft);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.recruiter-link-primary {
+  color: var(--color-accent-bright);
+  border-color: var(--color-accent-bright);
+}
+.recruiter-link:focus-visible,
+.audit-table-wrap:focus-visible {
+  outline: 3px solid var(--focus, #1f5f86);
+  outline-offset: 2px;
+}
+@media (max-width: 600px) {
+  .recruiter-link {
+    flex: 1 1 100%;
+    text-align: center;
+  }
+}

@@ -188,10 +188,6 @@ export const SOURCE_LINKS: readonly { label: string; href: string }[] = [
     href: 'https://www.ncsc.gov.uk/blog-post/prompt-injection-is-not-sql-injection',
   },
   {
-    label: 'NIST: Design Tenets for Agent Identity Management Systems (27 October 2026)',
-    href: 'https://www.nist.gov/blogs/cybersecurity-insights/design-tenets-agent-identity-management-systems',
-  },
-  {
     label: 'OWASP Top 10 for Agentic Applications (2026)',
     href: 'https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/',
   },

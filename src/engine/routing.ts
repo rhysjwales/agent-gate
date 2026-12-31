@@ -1,11 +1,12 @@
 import type { GameMode, ScreenId } from './state';
 
-export type HubRouteScreen = 'title' | 'practice' | 'audit' | 'case-files' | 'daily' | 'endless';
+export type HubRouteScreen = 'title' | 'practice' | 'audit' | 'case-files' | 'daily' | 'endless' | 'recruiter';
 
 /**
  * Resolves the initial screen from a URL query string (read-only, zero network/storage).
  * Supports:
  * - ?mode=drill     -> 'practice'
+ * - ?mode=recruiter -> 'recruiter'
  * - ?mode=daily     -> 'daily'
  * - ?mode=endless   -> 'endless'
  * - ?tab=audit      -> 'audit'
@@ -32,6 +33,7 @@ export function resolveInitialScreenFromSearch(search: string): HubRouteScreen {
   }
 
   if (mode === 'drill') return 'practice';
+  if (mode === 'recruiter') return 'recruiter';
   if (mode === 'daily') return 'daily';
   if (mode === 'endless') return 'endless';
   if (tab === 'audit') return 'audit';
@@ -44,6 +46,9 @@ export function buildSearchForScreen(
   screen: ScreenId | 'daily' | 'endless',
   mode?: GameMode
 ): string {
+  if ((screen as string) === 'recruiter' || (mode === 'recruiter' && ['desk', 'feedback', 'summary', 'report', 'breach'].includes(screen))) {
+    return '?mode=recruiter';
+  }
   if (screen === 'daily') {
     return '?mode=daily';
   }

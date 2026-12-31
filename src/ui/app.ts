@@ -49,6 +49,8 @@ export class App {
   root: HTMLElement;
   activeEvidenceTab: string | null = null;
   lastDeskRequestId: string | null = null;
+  lastScrolledRequestKey: string | null = null;
+  lastRenderedScreen: string | null = null;
   selectedScope: string | null = null;
   scrollScopeDetail = false;
   scrollEvidenceTab = false;
@@ -273,6 +275,35 @@ export class App {
     }
 
     this.animateMeters();
+    const state = this.engine.state;
+    let scrollTop = false;
+    if (screen === 'desk') {
+      const req = this.engine.getCurrentRequest();
+      const key = [
+        state.mode,
+        state.currentMissionId,
+        state.currentRequestIndex,
+        state.decisions.length,
+        req?.id ?? '',
+      ].join(':');
+      if (this.lastRenderedScreen !== 'desk' || this.lastScrolledRequestKey !== key) {
+        scrollTop = true;
+      }
+      this.lastScrolledRequestKey = key;
+    } else {
+      this.lastScrolledRequestKey = null;
+      if (
+        state.mode === 'recruiter' &&
+        (screen === 'summary' || screen === 'report' || screen === 'breach') &&
+        this.lastRenderedScreen !== screen
+      ) {
+        scrollTop = true;
+      }
+    }
+    this.lastRenderedScreen = screen;
+    if (scrollTop && typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo(0, 0);
+    }
     if (this.scrollEvidenceTab) {
       this.scrollEvidenceTab = false;
       const tabs = this.root.querySelector('.evidence-tabs');
@@ -1232,7 +1263,7 @@ export class App {
                 onclick: () => {
                   this.resetDeskViewState();
                   this.engine.startRecruiterMode();
-                  syncUrlQueryForScreen('desk');
+                  syncUrlQueryForScreen('desk', 'recruiter');
                   this.render();
                 },
               },
@@ -3671,6 +3702,15 @@ export class App {
   // SCREEN: MISSION SUMMARY
   // =========================================================================
 
+  renderRecruiterLinks() {
+    return el('nav', { className: 'recruiter-links', 'aria-label': 'More about Rhys Jones' }, [
+      el('a', { href: '/contact/', className: 'recruiter-link recruiter-link-primary' }, [
+        'Talk to Rhys about a role',
+      ]),
+      el('a', { href: '/work/', className: 'recruiter-link' }, ['See my work']),
+    ]);
+  }
+
   renderSummary() {
     const mission = this.engine.getCurrentMission();
 
@@ -3720,7 +3760,7 @@ export class App {
         el('div', { className: 'ops-guide-card' }, [
           el('p', { className: 'panel-heading' }, ['What This Project Shows']),
           el('p', { style: 'font-size: 0.88rem; color: var(--color-text-soft);' }, [
-            'Built in TypeScript with plain browser code and no external dependencies. Runs locally with strict privacy (no network calls, no browser storage, no live AI). Includes company rules, security tools, team focus, knock-on risks, and scenarios based on NIST SP 800-207, ISO/IEC 27001, and OWASP Top 10 for Agentic Applications 2026.',
+            'Built in TypeScript with plain browser code and no external dependencies. Runs locally with strict privacy (no network calls, no browser storage, no live AI). Includes company rules, security tools, team focus, knock-on risks, and scenarios based on OWASP Top 10 for Agentic Applications 2026.',
           ]),
         ]),
 
@@ -3752,6 +3792,7 @@ export class App {
             ['Play Full Campaign']
           ),
         ]),
+        this.renderRecruiterLinks(),
       ]);
     }
 
@@ -4242,6 +4283,7 @@ export class App {
           ['Play Again']
         ),
       ]),
+      this.engine.state.mode === 'recruiter' ? this.renderRecruiterLinks() : null,
     ]);
   }
 

@@ -7,7 +7,6 @@ import type {
 
 const OWASP_CITE =
   'OWASP Top 10 for Agentic Applications for 2026 (published 9 December 2025)';
-const NIST_CITE = 'NIST NCCoE AI Agent Identity Concept Paper (Feb 2026)';
 const CE_CITE =
   'NCSC Requirements for IT Infrastructure v3.3 / IASME Danzell (effective 27 April 2026)';
 
@@ -17,15 +16,6 @@ function owasp(control_id: string, control_name: string): ControlMapping {
     control_id,
     control_name,
     citation: OWASP_CITE,
-  };
-}
-
-function nist(control_name: string): ControlMapping {
-  return {
-    framework: 'NIST NCCoE Software and AI Agent Identity and Authorization',
-    control_id: 'Thematic Capability Area',
-    control_name,
-    citation: NIST_CITE,
   };
 }
 
@@ -70,7 +60,6 @@ const DEMO_FINDINGS: AuditFinding[] = [
     control_mappings: [
       owasp('ASI03', 'Identity and Privilege Abuse'),
       owasp('ASI08', 'Cascading Failures'),
-      nist('Scoped Authorization & Delegation'),
       cyberEssentials('User access control'),
     ],
   },
@@ -109,7 +98,6 @@ const DEMO_FINDINGS: AuditFinding[] = [
     control_mappings: [
       owasp('ASI03', 'Identity and Privilege Abuse'),
       owasp('ASI08', 'Cascading Failures'),
-      nist('Scoped Authorization & Delegation'),
       cyberEssentials('User access control'),
     ],
   },
@@ -145,7 +133,6 @@ const DEMO_FINDINGS: AuditFinding[] = [
     control_mappings: [
       owasp('ASI04', 'Agentic Supply Chain Vulnerabilities'),
       owasp('ASI03', 'Identity and Privilege Abuse'),
-      nist('Scoped Authorization & Delegation'),
       cyberEssentials('User access control'),
       cyberEssentials('Secure configuration'),
     ],
@@ -182,7 +169,6 @@ const DEMO_FINDINGS: AuditFinding[] = [
     control_mappings: [
       owasp('ASI04', 'Agentic Supply Chain Vulnerabilities'),
       owasp('ASI03', 'Identity and Privilege Abuse'),
-      nist('Scoped Authorization & Delegation'),
       cyberEssentials('User access control'),
       cyberEssentials('Secure configuration'),
     ],
@@ -219,7 +205,6 @@ const DEMO_FINDINGS: AuditFinding[] = [
     control_mappings: [
       owasp('ASI03', 'Identity and Privilege Abuse'),
       owasp('ASI02', 'Tool Misuse and Exploitation'),
-      nist('Scoped Authorization & Delegation'),
       cyberEssentials('User access control'),
     ],
   },
@@ -252,7 +237,6 @@ const DEMO_FINDINGS: AuditFinding[] = [
     control_mappings: [
       owasp('ASI03', 'Identity and Privilege Abuse'),
       owasp('ASI02', 'Tool Misuse and Exploitation'),
-      nist('Scoped Authorization & Delegation'),
       cyberEssentials('User access control'),
     ],
   },
@@ -286,7 +270,6 @@ const DEMO_FINDINGS: AuditFinding[] = [
     },
     control_mappings: [
       owasp('ASI03', 'Identity and Privilege Abuse'),
-      nist('Authentication & Credential Hygiene'),
       cyberEssentials('User access control'),
       cyberEssentials('Secure configuration'),
     ],
@@ -327,7 +310,6 @@ const DEMO_FINDINGS: AuditFinding[] = [
     control_mappings: [
       owasp('ASI03', 'Identity and Privilege Abuse'),
       owasp('ASI08', 'Cascading Failures'),
-      nist('Scoped Authorization & Delegation'),
       cyberEssentials('User access control'),
     ],
   },
@@ -361,8 +343,6 @@ const DEMO_FINDINGS: AuditFinding[] = [
     },
     control_mappings: [
       owasp('ASI03', 'Identity and Privilege Abuse'),
-      nist('Scoped Authorization & Delegation'),
-      nist('Auditability & Human Oversight'),
       cyberEssentials('User access control'),
     ],
   },
@@ -396,8 +376,6 @@ const DEMO_FINDINGS: AuditFinding[] = [
     },
     control_mappings: [
       owasp('ASI03', 'Identity and Privilege Abuse'),
-      nist('Scoped Authorization & Delegation'),
-      nist('Auditability & Human Oversight'),
       cyberEssentials('User access control'),
     ],
   },
@@ -434,7 +412,6 @@ const DEMO_FINDINGS: AuditFinding[] = [
     control_mappings: [
       owasp('ASI03', 'Identity and Privilege Abuse'),
       owasp('ASI08', 'Cascading Failures'),
-      nist('Auditability & Human Oversight'),
       cyberEssentials('User access control'),
       cyberEssentials('Secure configuration'),
     ],
@@ -465,7 +442,6 @@ const DEMO_FINDINGS: AuditFinding[] = [
     control_mappings: [
       owasp('ASI03', 'Identity and Privilege Abuse'),
       owasp('ASI10', 'Rogue Agents'),
-      nist('Agent Identification & Lifecycle'),
       cyberEssentials('User access control'),
     ],
   },
@@ -495,7 +471,6 @@ const DEMO_FINDINGS: AuditFinding[] = [
     control_mappings: [
       owasp('ASI03', 'Identity and Privilege Abuse'),
       owasp('ASI10', 'Rogue Agents'),
-      nist('Agent Identification & Lifecycle'),
       cyberEssentials('User access control'),
     ],
   },
@@ -526,7 +501,6 @@ const DEMO_FINDINGS: AuditFinding[] = [
     control_mappings: [
       owasp('ASI09', 'Human-Agent Trust Exploitation'),
       owasp('ASI10', 'Rogue Agents'),
-      nist('Auditability & Human Oversight'),
       cyberEssentials('User access control'),
     ],
   },
@@ -564,8 +538,6 @@ const DEMO_FINDINGS: AuditFinding[] = [
     control_mappings: [
       owasp('ASI08', 'Cascading Failures'),
       owasp('ASI07', 'Insecure Inter-Agent Communication'),
-      nist('Scoped Authorization & Delegation'),
-      nist('Auditability & Human Oversight'),
       cyberEssentials('Secure configuration'),
       cyberEssentials('User access control'),
     ],
@@ -601,7 +573,6 @@ const DEMO_FINDINGS: AuditFinding[] = [
     control_mappings: [
       owasp('ASI03', 'Identity and Privilege Abuse'),
       owasp('ASI02', 'Tool Misuse and Exploitation'),
-      nist('Scoped Authorization & Delegation'),
       cyberEssentials('User access control'),
     ],
   },
@@ -632,7 +603,6 @@ const DEMO_FINDINGS: AuditFinding[] = [
     },
     control_mappings: [
       owasp('ASI03', 'Identity and Privilege Abuse'),
-      nist('Authentication & Credential Hygiene'),
       cyberEssentials('User access control'),
     ],
   },
@@ -663,7 +633,6 @@ const DEMO_FINDINGS: AuditFinding[] = [
     },
     control_mappings: [
       owasp('ASI03', 'Identity and Privilege Abuse'),
-      nist('Authentication & Credential Hygiene'),
       cyberEssentials('User access control'),
     ],
   },
@@ -694,7 +663,6 @@ const DEMO_FINDINGS: AuditFinding[] = [
     },
     control_mappings: [
       owasp('ASI03', 'Identity and Privilege Abuse'),
-      nist('Authentication & Credential Hygiene'),
       cyberEssentials('User access control'),
     ],
   },
@@ -733,8 +701,6 @@ const DEMO_FINDINGS: AuditFinding[] = [
     control_mappings: [
       owasp('ASI03', 'Identity and Privilege Abuse'),
       owasp('ASI02', 'Tool Misuse and Exploitation'),
-      nist('Scoped Authorization & Delegation'),
-      nist('Authentication & Credential Hygiene'),
       cyberEssentials('User access control'),
       cyberEssentials('Secure configuration'),
     ],
@@ -769,8 +735,6 @@ const DEMO_FINDINGS: AuditFinding[] = [
     control_mappings: [
       owasp('ASI03', 'Identity and Privilege Abuse'),
       owasp('ASI02', 'Tool Misuse and Exploitation'),
-      nist('Scoped Authorization & Delegation'),
-      nist('Authentication & Credential Hygiene'),
       cyberEssentials('User access control'),
       cyberEssentials('Secure configuration'),
     ],
@@ -809,7 +773,6 @@ const DEMO_FINDINGS: AuditFinding[] = [
     control_mappings: [
       owasp('ASI03', 'Identity and Privilege Abuse'),
       owasp('ASI04', 'Agentic Supply Chain Vulnerabilities'),
-      nist('Scoped Authorization & Delegation'),
       cyberEssentials('User access control'),
       cyberEssentials('Secure configuration'),
     ],
@@ -847,7 +810,6 @@ const DEMO_FINDINGS: AuditFinding[] = [
     control_mappings: [
       owasp('ASI03', 'Identity and Privilege Abuse'),
       owasp('ASI08', 'Cascading Failures'),
-      nist('Scoped Authorization & Delegation'),
       cyberEssentials('Secure configuration'),
       cyberEssentials('User access control'),
     ],
@@ -886,8 +848,6 @@ const DEMO_FINDINGS: AuditFinding[] = [
     },
     control_mappings: [
       owasp('ASI03', 'Identity and Privilege Abuse'),
-      nist('Authentication & Credential Hygiene'),
-      nist('Auditability & Human Oversight'),
       cyberEssentials('User access control'),
       cyberEssentials('Secure configuration'),
     ],
@@ -926,7 +886,6 @@ const DEMO_FINDINGS: AuditFinding[] = [
     control_mappings: [
       owasp('ASI03', 'Identity and Privilege Abuse'),
       owasp('ASI08', 'Cascading Failures'),
-      nist('Auditability & Human Oversight'),
       cyberEssentials('User access control'),
       cyberEssentials('Secure configuration'),
     ],
@@ -957,7 +916,6 @@ const DEMO_FINDINGS: AuditFinding[] = [
     },
     control_mappings: [
       owasp('ASI03', 'Identity and Privilege Abuse'),
-      nist('Authentication & Credential Hygiene'),
       cyberEssentials('Secure configuration'),
     ],
   },
@@ -987,7 +945,6 @@ const DEMO_FINDINGS: AuditFinding[] = [
     },
     control_mappings: [
       owasp('ASI03', 'Identity and Privilege Abuse'),
-      nist('Authentication & Credential Hygiene'),
       cyberEssentials('Secure configuration'),
     ],
   },
@@ -1024,7 +981,6 @@ const DEMO_FINDINGS: AuditFinding[] = [
     control_mappings: [
       owasp('ASI03', 'Identity and Privilege Abuse'),
       owasp('ASI10', 'Rogue Agents'),
-      nist('Auditability & Human Oversight'),
       cyberEssentials('User access control'),
     ],
   },
@@ -1052,7 +1008,6 @@ const DEMO_FINDINGS: AuditFinding[] = [
     },
     control_mappings: [
       owasp('ASI03', 'Identity and Privilege Abuse'),
-      nist('Authentication & Credential Hygiene'),
       cyberEssentials('Secure configuration'),
     ],
   },
@@ -1083,7 +1038,6 @@ const DEMO_FINDINGS: AuditFinding[] = [
     control_mappings: [
       owasp('ASI10', 'Rogue Agents'),
       owasp('ASI03', 'Identity and Privilege Abuse'),
-      nist('Agent Identification & Lifecycle'),
       cyberEssentials('User access control'),
     ],
   },
@@ -1114,7 +1068,6 @@ const DEMO_FINDINGS: AuditFinding[] = [
     control_mappings: [
       owasp('ASI10', 'Rogue Agents'),
       owasp('ASI03', 'Identity and Privilege Abuse'),
-      nist('Agent Identification & Lifecycle'),
       cyberEssentials('User access control'),
     ],
   },
@@ -1143,8 +1096,6 @@ const DEMO_FINDINGS: AuditFinding[] = [
     },
     control_mappings: [
       owasp('ASI04', 'Agentic Supply Chain Vulnerabilities'),
-      nist('Agent Identification & Lifecycle'),
-      nist('Scoped Authorization & Delegation'),
       cyberEssentials('Secure configuration'),
     ],
   },
@@ -1173,7 +1124,6 @@ const DEMO_FINDINGS: AuditFinding[] = [
     },
     control_mappings: [
       owasp('ASI08', 'Cascading Failures'),
-      nist('Authentication & Credential Hygiene'),
       cyberEssentials('Secure configuration'),
     ],
   },
@@ -1196,7 +1146,7 @@ export const SEVERN_VALLEY_AUDIT_DATASET: AuditDataset = {
   rules_evaluated: 22,
   rules_total: 22,
   standards_note:
-    'Framework alignment reflects verified published titles for OWASP Top 10 for Agentic Applications for 2026 (published 9 December 2025) and UK Cyber Essentials (NCSC Requirements for IT Infrastructure v3.3 and IASME Danzell question set, effective 27 April 2026). NIST NCCoE findings map strictly to the four thematic capability areas in the NIST NCCoE AI Agent Identity Concept Paper (Feb 2026).',
+    'Framework alignment reflects verified published titles for OWASP Top 10 for Agentic Applications for 2026 (published 9 December 2025) and UK Cyber Essentials (NCSC Requirements for IT Infrastructure v3.3 and IASME Danzell question set, effective 27 April 2026).',
   inventory: {
     users: 9,
     service_principals: 5,

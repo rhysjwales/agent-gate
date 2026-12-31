@@ -141,7 +141,7 @@ export const WEEK1_EXTRA_REQUESTS: Request[] = [
     ],
     policyId: 'pol-agent-least-privilege',
     explanation: 'Giving a single-purpose stock bot full SharePoint control exposes every private file in the business. Lock automated helpers strictly to the one folder they need.',
-    references: ['iso-5-15', 'iso-5-18', 'nist-800-207'],
+    references: ['owasp-agent-01', 'ms-learn-ca'],
   },
   {
     id: 'req-1-5',
@@ -251,7 +251,7 @@ export const WEEK1_EXTRA_REQUESTS: Request[] = [
     ],
     policyId: 'pol-agent-least-privilege',
     explanation: 'Just like permissions, access duration should follow least privilege. A 3-hour weekly job should never hold a 1-year renewing pass under a senior manager.',
-    references: ['iso-5-18', 'nist-800-207'],
+    references: ['owasp-agent-01', 'ms-learn-ca'],
   },
 
   // =========================================================================
@@ -366,7 +366,7 @@ export const WEEK1_EXTRA_REQUESTS: Request[] = [
     ],
     policyId: 'pol-indirect-injection',
     explanation: 'Attackers combine lookalike email addresses with hidden AI instructions (prompt injection) to rush finance approvals. Always check bank changes on a known phone number.',
-    references: ['owasp-agent-01', 'nist-800-207'],
+    references: ['owasp-agent-01', 'ms-learn-ca'],
   },
   {
     id: 'req-2-5',
@@ -477,7 +477,7 @@ export const WEEK1_EXTRA_REQUESTS: Request[] = [
     ],
     policyId: 'pol-indirect-injection',
     explanation: 'Public web forms are untrusted input. Hidden instructions inside a comments box can trick AI bots and Sentry unless file-export permissions are removed.',
-    references: ['owasp-agent-01', 'iso-5-15'],
+    references: ['owasp-agent-01', 'ms-learn-ca'],
   },
 
   // =========================================================================
@@ -592,7 +592,7 @@ export const WEEK1_EXTRA_REQUESTS: Request[] = [
     ],
     policyId: 'pol-helpdesk-verify',
     explanation: 'Attackers track staff promotions and new starters on public profiles to pose as stressed newcomers. Never turn off two-step sign-in without calling back via a trusted company contact.',
-    references: ['ars-mgm', 'nist-800-207'],
+    references: ['ars-mgm', 'ms-learn-ca'],
   },
   {
     id: 'req-4-5',
@@ -703,7 +703,7 @@ export const WEEK1_EXTRA_REQUESTS: Request[] = [
     ],
     policyId: 'pol-helpdesk-verify',
     explanation: 'Scammers often impersonate IT contractors and threaten an imminent outage to rush helpdesk staff. Always check the change schedule and verify via the vendor\'s saved contact number.',
-    references: ['ars-mgm', 'nist-800-207', 'iso-5-18'],
+    references: ['ars-mgm', 'ms-learn-ca'],
   },
 ];
 

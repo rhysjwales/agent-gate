@@ -267,7 +267,7 @@ export const NORTH_QUAY_REQUESTS: Request[] = [
     ],
     policyId: 'pol-oauth-governance',
     explanation: 'In Midnight Blizzard-style intrusions, attackers spray a forgotten non-MFA test account and add a fresh secret to an OAuth app. Resetting the user password alone is not enough - you must revoke the app secret and tokens too.',
-    references: ['ms-midnight', 'iso-5-15', 'iso-5-18'],
+    references: ['ms-midnight', 'ms-learn-ca'],
   },
   {
     id: 'req-5-2',
@@ -376,7 +376,7 @@ export const NORTH_QUAY_REQUESTS: Request[] = [
     ],
     policyId: 'pol-oauth-governance',
     explanation: 'Exchange `full_access_as_app` gives silent, MFA-free access to every mailbox. Always revoke compromised app tokens immediately and apply mailbox-scoping policies.',
-    references: ['ms-midnight', 'iso-5-15', 'iso-5-18'],
+    references: ['ms-midnight', 'ms-learn-ca'],
   },
   {
     id: 'req-5-3',
@@ -488,7 +488,7 @@ export const NORTH_QUAY_REQUESTS: Request[] = [
     ],
     policyId: 'pol-oauth-governance',
     explanation: 'Illicit OAuth consent grants bypass passwords and MFA entirely. Never grant org-wide consent to unverified apps or apps requesting `Application.ReadWrite.All` and `full_access_as_app`.',
-    references: ['ms-midnight', 'owasp-agent-01', 'iso-5-15'],
+    references: ['ms-midnight', 'owasp-agent-01'],
   },
   {
     id: 'req-5-4',
@@ -599,7 +599,7 @@ export const NORTH_QUAY_REQUESTS: Request[] = [
     ],
     policyId: 'pol-oauth-governance',
     explanation: 'Test and sandbox tenants need the same MFA, Conditional Access, and lifecycle hygiene as production - attackers specifically hunt forgotten test apps.',
-    references: ['ms-midnight', 'iso-5-15', 'iso-5-18', 'ms-learn-ca'],
+    references: ['ms-midnight', 'ms-learn-ca'],
   },
   {
     id: 'req-5-5',
@@ -709,8 +709,8 @@ export const NORTH_QUAY_REQUESTS: Request[] = [
       },
     ],
     policyId: 'pol-oauth-governance',
-    explanation: 'Strong OAuth governance (ISO/IEC 27001 Annex A 5.15 & 5.18) prevents illicit consent grants and shuts down the legacy test-app path used in Midnight Blizzard.',
-    references: ['ms-midnight', 'iso-5-15', 'iso-5-18', 'nist-800-207'],
+    explanation: 'Strong OAuth governance prevents illicit consent grants and shuts down the legacy test-app path used in Midnight Blizzard.',
+    references: ['ms-midnight', 'ms-learn-ca'],
   },
 
   // =========================================================================
@@ -826,7 +826,7 @@ export const NORTH_QUAY_REQUESTS: Request[] = [
     ],
     policyId: 'pol-secret-hygiene',
     explanation: 'UNC5537 Snowflake intrusions succeeded because single-factor static credentials had no IP allowlist or MFA. Revoke exposed keys immediately, lock down source IPs, and move workloads to managed identities.',
-    references: ['mandiant-unc5537', 'nist-800-207', 'iso-5-17'],
+    references: ['mandiant-unc5537', 'ms-learn-ca'],
   },
   {
     id: 'req-11-2',
@@ -936,7 +936,7 @@ export const NORTH_QUAY_REQUESTS: Request[] = [
     ],
     policyId: 'pol-secret-hygiene',
     explanation: 'Once a static key touches a support ticket, email, or chat, treat it as publicly burned. Revoke it immediately and replace static key sharing with vaulted secrets or managed identities.',
-    references: ['mandiant-unc5537', 'iso-5-17', 'nist-800-207'],
+    references: ['mandiant-unc5537', 'ms-learn-ca'],
   },
   {
     id: 'req-11-3',
@@ -1047,7 +1047,7 @@ export const NORTH_QUAY_REQUESTS: Request[] = [
     ],
     policyId: 'pol-secret-hygiene',
     explanation: 'UNC5537 attackers use stolen static service keys from overseas servers to run bulk warehouse queries. Kill suspect sessions immediately, revoke the key, and lock sign-ins to approved IPs.',
-    references: ['mandiant-unc5537', 'owasp-agent-01', 'iso-5-17'],
+    references: ['mandiant-unc5537', 'owasp-agent-01'],
   },
   {
     id: 'req-11-4',
@@ -1156,7 +1156,7 @@ export const NORTH_QUAY_REQUESTS: Request[] = [
     ],
     policyId: 'pol-secret-hygiene',
     explanation: 'When legacy pipelines need a short migration window, do not leave static keys exposed: rotate into a vault immediately, enforce strict IP allowlists and least-privilege views, and enforce a firm managed-identity cut-off.',
-    references: ['mandiant-unc5537', 'nist-800-207', 'iso-5-17'],
+    references: ['mandiant-unc5537', 'ms-learn-ca'],
   },
   {
     id: 'req-11-5',
@@ -1266,8 +1266,8 @@ export const NORTH_QUAY_REQUESTS: Request[] = [
       },
     ],
     policyId: 'pol-secret-hygiene',
-    explanation: 'Zero Trust (NIST SP 800-207) and ISO/IEC 27001 Annex A 5.17 apply equally to non-human service accounts: replace static secrets with managed identities, restrict source networks, and scan for leaks continuously.',
-    references: ['mandiant-unc5537', 'nist-800-207', 'iso-5-17', 'iso-5-15'],
+    explanation: 'Zero Trust principles apply equally to non-human service accounts: replace static secrets with managed identities, restrict source networks, and scan for leaks continuously.',
+    references: ['mandiant-unc5537', 'ms-learn-ca'],
   },
 ];
 
@@ -1505,7 +1505,7 @@ export const NORTH_QUAY_EVIDENCE: Evidence[] = [
       owner: 'dev-019 (Lead Developer) & Callum Ward (Identity Engineer)',
       purpose: 'Replace static service passwords across all 42 payment clearing, fraud, and FCA reporting workloads with managed identities or vaulted short-lived tokens plus IP allowlists.',
       deployment: 'All 42 automated service accounts across London HQ and Cardiff Hub',
-      notes: 'Aligned with Mandiant UNC5537 guidance, NIST SP 800-207 Zero Trust, and ISO/IEC 27001 Annex A 5.17.',
+      notes: 'Follows Mandiant UNC5537 guidance and Zero Trust principles.',
     },
   },
   {

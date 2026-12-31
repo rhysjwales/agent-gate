@@ -279,7 +279,7 @@ describe('Entra AI Identity Auditor - Findings, Filters & Exports', () => {
     const csvStr = buildFindingsCsvExport(subset);
     const csvLines = csvStr.trim().split('\n');
     expect(csvLines[0]).toBe(
-      'finding_id,rule_id,severity,title,subject_name,subject_type,owasp_agentic,nist_nccoe,cyber_essentials,remediation_id'
+      'finding_id,rule_id,severity,title,subject_name,subject_type,owasp_agentic,cyber_essentials,remediation_id'
     );
     expect(csvLines).toHaveLength(7);
     expect(csvStr).toContain('NHI-001');

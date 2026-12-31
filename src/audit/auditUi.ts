@@ -632,7 +632,7 @@ function renderAuditorSubTab(
             el('summary', {}, [
               'View per-pack hygiene delta, newly introduced & persistent findings',
             ]),
-            el('div', { className: 'audit-table-wrap' }, [
+            el('div', { className: 'audit-table-wrap', tabindex: '0', role: 'region', 'aria-label': 'Hygiene changes by pack' }, [
               el('table', { className: 'audit-table' }, [
                 el('thead', {}, [
                   el('tr', {}, [
@@ -927,8 +927,6 @@ function renderAuditorSubTab(
                         el('span', { className: 'audit-framework-tag' }, [
                           m.framework.startsWith('OWASP')
                             ? `OWASP ${m.control_id}: ${m.control_name}`
-                            : m.framework.startsWith('NIST')
-                              ? `NIST NCCoE: ${m.control_name}`
                               : `UK Cyber Essentials: ${m.control_name}`,
                         ])
                       )
@@ -1311,7 +1309,7 @@ function renderAuditorSubTab(
           ),
 
           // Ledger Entries Table
-          el('div', { className: 'audit-table-wrap' }, [
+          el('div', { className: 'audit-table-wrap', tabindex: '0', role: 'region', 'aria-label': 'Helpdesk reset ledger entries' }, [
             el('table', { className: 'audit-table', 'data-reset-table': 'true' }, [
               el('thead', {}, [
                 el('tr', {}, [

@@ -212,7 +212,7 @@ export const TAFF_VALE_REQUESTS: Request[] = [
     ],
     policyId: 'pol-mfa-fatigue',
     explanation: 'An MFA prompt only fires after someone enters the right password. Repeated prompts at odd hours mean the password is already stolen - block the sign-in, reset credentials, and enable number matching.',
-    references: ['iso-5-17', 'ms-learn-ca', 'nist-800-207'],
+    references: ['ms-learn-ca', 'owasp-agent-01'],
   },
   {
     id: 'req-8-2',
@@ -321,7 +321,7 @@ export const TAFF_VALE_REQUESTS: Request[] = [
     ],
     policyId: 'pol-mfa-fatigue',
     explanation: 'Pausing MFA to stop push spam is exactly what attackers hope for. Because the prompts prove the password is already stolen, removing MFA hands them instant entry.',
-    references: ['iso-5-17', 'ms-learn-ca'],
+    references: ['ms-learn-ca', 'owasp-agent-01'],
   },
   {
     id: 'req-8-3',
@@ -433,7 +433,7 @@ export const TAFF_VALE_REQUESTS: Request[] = [
     ],
     policyId: 'pol-mfa-fatigue',
     explanation: 'Attackers often combine push bombing with fake "IT support" messages claiming an approval fixes a sync error. Always read raw messages and never approve an unexpected sign-in.',
-    references: ['iso-5-17', 'owasp-agent-01', 'ms-learn-ca'],
+    references: ['owasp-agent-01', 'ms-learn-ca'],
   },
   {
     id: 'req-8-4',
@@ -542,7 +542,7 @@ export const TAFF_VALE_REQUESTS: Request[] = [
     ],
     policyId: 'pol-mfa-fatigue',
     explanation: 'Number matching plus location context turns a blind tap into an informed check. If the user is not sitting at a login screen seeing the two-digit number, they cannot approve an attacker\'s prompt.',
-    references: ['iso-5-17', 'ms-learn-ca'],
+    references: ['ms-learn-ca', 'owasp-agent-01'],
   },
   {
     id: 'req-8-5',
@@ -653,7 +653,7 @@ export const TAFF_VALE_REQUESTS: Request[] = [
     ],
     policyId: 'pol-mfa-fatigue',
     explanation: 'Turning on number matching company-wide stops MFA fatigue immediately using existing apps, and sets up a clean bridge to phishing-proof passkeys.',
-    references: ['iso-5-17', 'ms-learn-ca', 'nist-800-207'],
+    references: ['ms-learn-ca', 'owasp-agent-01'],
   },
 
   // =========================================================================
@@ -768,8 +768,8 @@ export const TAFF_VALE_REQUESTS: Request[] = [
       },
     ],
     policyId: 'pol-supplier-access',
-    explanation: 'ISO/IEC 27001 Annex A 5.15 and 5.18 require supplier access to follow least privilege in both scope (named systems only) and time (automatic expiry at contract end).',
-    references: ['iso-5-15', 'iso-5-18', 'nist-800-207'],
+    explanation: 'Supplier access should to follow least privilege in both scope (named systems only) and time (automatic expiry at contract end).',
+    references: ['owasp-agent-01', 'ms-learn-ca'],
   },
   {
     id: 'req-10-2',
@@ -878,7 +878,7 @@ export const TAFF_VALE_REQUESTS: Request[] = [
     ],
     policyId: 'pol-supplier-access',
     explanation: 'Named guest accounts keep clear accountability (who accessed what), while folder scoping and contract-date expiry protect unrelated personal data.',
-    references: ['iso-5-15', 'iso-5-18'],
+    references: ['owasp-agent-01', 'ms-learn-ca'],
   },
   {
     id: 'req-10-3',
@@ -989,7 +989,7 @@ export const TAFF_VALE_REQUESTS: Request[] = [
     ],
     policyId: 'pol-supplier-access',
     explanation: 'Never expose live personal data under UK GDPR when a staging environment with dummy data does the job. Pair narrow system access with a named sponsor and automatic contract expiry.',
-    references: ['iso-5-15', 'iso-5-18', 'nist-800-207'],
+    references: ['owasp-agent-01', 'ms-learn-ca'],
   },
   {
     id: 'req-10-4',
@@ -1101,7 +1101,7 @@ export const TAFF_VALE_REQUESTS: Request[] = [
     ],
     policyId: 'pol-supplier-access',
     explanation: 'Every guest account needs an active business reason, a live internal sponsor, and a clear end date. When the contract finishes, disable access promptly.',
-    references: ['iso-5-18', 'iso-5-15', 'nist-800-207'],
+    references: ['owasp-agent-01', 'ms-learn-ca'],
   },
   {
     id: 'req-10-5',
@@ -1112,7 +1112,7 @@ export const TAFF_VALE_REQUESTS: Request[] = [
     plainSummary: {
       who: 'Operations Manager (ops-mgr-01), managing 18 regional heating, electrical, grounds, and repairs contractors across South Wales.',
       wants: 'One standard rule covering all 45 contractor guest accounts so onboarding is predictable without creating a compliance mess.',
-      risk: 'Permanent open guest access violates UK GDPR and ISO 27001, while banning all contractor accounts stalls everyday home repairs.',
+      risk: 'Permanent open guest access violates UK GDPR, while banning all contractor accounts stalls everyday home repairs.',
     },
     stakes: 'This standing template governs every outside supplier working on Taff Vale Housing homes.',
     asks: {
@@ -1212,7 +1212,7 @@ export const TAFF_VALE_REQUESTS: Request[] = [
     ],
     policyId: 'pol-supplier-access',
     explanation: 'Good supplier governance scales cleanly: every outside guest gets named access strictly to the system their contract needs, backed by an internal sponsor and automatic expiry.',
-    references: ['iso-5-15', 'iso-5-18', 'nist-800-207'],
+    references: ['owasp-agent-01', 'ms-learn-ca'],
   },
 ];
 

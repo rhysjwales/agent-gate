@@ -81,7 +81,7 @@ export const GAME_DATA: GameData = {
     {
       id: 'pol-helpdesk-verify',
       plain: 'A rushed caller or familiar voice is not proof of identity. Always check high-access password or two-step sign-in (MFA) resets using a known number on file.',
-      reference: 'nist-800-207',
+      reference: 'ms-learn-ca',
     },
     ...WEEK2_POLICIES,
     ...WEEK3_5_POLICIES,
@@ -90,9 +90,6 @@ export const GAME_DATA: GameData = {
     ...CAMBRIAN_WATER_POLICIES,
   ],
   references: [
-    { id: 'iso-5-15', title: 'ISO/IEC 27001:2022 Annex A 5.15 Access control', url: 'https://www.iso.org/standard/27001' },
-    { id: 'iso-5-18', title: 'ISO/IEC 27001:2022 Annex A 5.18 Access rights', url: 'https://www.iso.org/standard/27001' },
-    { id: 'nist-800-207', title: 'NIST SP 800-207 Zero Trust Architecture', url: 'https://csrc.nist.gov/pubs/sp/800/207/final' },
     { id: 'owasp-agent-01', title: 'OWASP Top 10 for Agentic Applications 2026', url: 'https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/' },
     { id: 'ars-mgm', title: 'Ars Technica: MGM helpdesk call attack (Sept 2023)', url: 'https://arstechnica.com/security/2023/09/a-phone-call-to-helpdesk-was-likely-all-it-took-to-hack-mgm/' },
     { id: 'ms-midnight', title: 'Microsoft Security: Midnight Blizzard guidance', url: 'https://www.microsoft.com/en-us/security/blog/2024/01/25/midnight-blizzard-guidance-for-responders-on-nation-state-attack/' },
@@ -343,7 +340,7 @@ export const GAME_DATA: GameData = {
       ],
       policyId: 'pol-agent-least-privilege',
       explanation: 'Least privilege means giving the Buying AI Helper only the inbox reading access its job needs, tied to its owner (the Buying Officer), instead of company-wide file or admin-editing powers.',
-      references: ['iso-5-15', 'iso-5-18', 'nist-800-207'],
+      references: ['owasp-agent-01', 'ms-learn-ca'],
     },
     {
       id: 'req-1-2',
@@ -453,7 +450,7 @@ export const GAME_DATA: GameData = {
       ],
       policyId: 'pol-agent-least-privilege',
       explanation: 'Least privilege is about time as well as permissions. Giving a 1-year renewing pass under a senior HR Manager for a 2-hour batch leaves unnecessary access sitting open.',
-      references: ['iso-5-18', 'nist-800-207'],
+      references: ['owasp-agent-01', 'ms-learn-ca'],
     },
     {
       id: 'req-1-3',
@@ -563,7 +560,7 @@ export const GAME_DATA: GameData = {
       ],
       policyId: 'pol-agent-least-privilege',
       explanation: 'Company-wide app email permissions are a prime target in real attacks like Midnight Blizzard. Locking a shared template to one inbox protects every bot built from it.',
-      references: ['ms-midnight', 'nist-800-207', 'iso-5-15'],
+      references: ['ms-midnight', 'ms-learn-ca'],
     },
     ...WEEK1_EXTRA_REQUESTS.filter((r) => r.missionId === 1),
 
@@ -679,7 +676,7 @@ export const GAME_DATA: GameData = {
       ],
       policyId: 'pol-indirect-injection',
       explanation: 'Hidden instructions inside outside emails (indirect prompt injection) can steer AI tools and advisors. Always verify bank changes on a phone number you already trust.',
-      references: ['owasp-agent-01', 'nist-800-207'],
+      references: ['owasp-agent-01', 'ms-learn-ca'],
     },
     {
       id: 'req-2-2',
@@ -790,7 +787,7 @@ export const GAME_DATA: GameData = {
       ],
       policyId: 'pol-indirect-injection',
       explanation: 'Attackers hide commands inside web forms to turn AI assistants into data-stealing tools. Never let outside text trigger bulk exports automatically.',
-      references: ['owasp-agent-01', 'iso-5-15'],
+      references: ['owasp-agent-01', 'ms-learn-ca'],
     },
     {
       id: 'req-2-3',
@@ -902,7 +899,7 @@ export const GAME_DATA: GameData = {
       ],
       policyId: 'pol-indirect-injection',
       explanation: 'Never let a helpdesk bot reset passwords or switch off two-step sign-in on its own from ticket text, where hidden commands can hand over the whole company.',
-      references: ['owasp-agent-01', 'ars-mgm', 'nist-800-207'],
+      references: ['owasp-agent-01', 'ars-mgm'],
     },
     ...WEEK1_EXTRA_REQUESTS.filter((r) => r.missionId === 2),
 
@@ -1018,7 +1015,7 @@ export const GAME_DATA: GameData = {
       ],
       policyId: 'pol-helpdesk-verify',
       explanation: 'Real breaches like the 2023 MGM helpdesk attack started with a persuasive phone call. In this fictional 2027 twist, AI voice cloning makes calling back on a known number essential.',
-      references: ['ars-mgm', 'nist-800-207', 'ms-learn-ca'],
+      references: ['ars-mgm', 'ms-learn-ca'],
     },
     {
       id: 'req-4-2',
@@ -1129,8 +1126,8 @@ export const GAME_DATA: GameData = {
         },
       ],
       policyId: 'pol-helpdesk-verify',
-      explanation: 'Zero Trust (NIST SP 800-207) means never trusting a request just because it came from an internal IT account. Attackers often steal one staff login to break into a stronger one.',
-      references: ['nist-800-207', 'iso-5-18'],
+      explanation: 'Zero Trust means never trusting a request just because it came from an internal IT account. Attackers often steal one staff login to break into a stronger one.',
+      references: ['owasp-agent-01', 'ms-learn-ca'],
     },
     {
       id: 'req-4-3',
@@ -1242,7 +1239,7 @@ export const GAME_DATA: GameData = {
       ],
       policyId: 'pol-helpdesk-verify',
       explanation: 'Scammers trigger fake browser warnings to cause panic and rush staff into unsafe password resets. Always check whether the alert is real first.',
-      references: ['nist-800-207', 'ms-midnight', 'ms-learn-ca'],
+      references: ['ms-midnight', 'ms-learn-ca'],
     },
     ...WEEK1_EXTRA_REQUESTS.filter((r) => r.missionId === 4),
     ...WEEK2_REQUESTS,
