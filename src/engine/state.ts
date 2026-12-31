@@ -191,6 +191,13 @@ export function pluralise(count: number, singular: string, plural = `${singular}
   return `${count} ${count === 1 ? singular : plural}`;
 }
 
+export function formatNameList(names: string[]): string {
+  if (names.length === 0) return '';
+  if (names.length === 1) return names[0];
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  return `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`;
+}
+
 export function formatCredits(count: number): string {
   return pluralise(count, 'credit');
 }
@@ -442,43 +449,74 @@ export function evaluateBoardMeeting(params: {
         ? 12
         : 15;
 
+  const isStrictFca = company.boardStrictness === 'strict';
+  const isStrictest = company.boardStrictness === 'strictest';
+  const slaDelayThreat =
+    (isStrictFca || isStrictest) &&
+    (currentMeters.friction >= company.trustedLeadBar.friction + 5 || meterDeltas.friction >= 15);
+
   let trustAdjustment = 0;
   if (meterDeltas.risk > riskSurgeThreshold) {
     if (company.boardStrictness === 'lenient') {
       trustAdjustment = -3; // Softened from -5 for a lenient board
     } else if (company.boardStrictness === 'standard') {
       trustAdjustment = -5;
-    } else if (company.boardStrictness === 'strict') {
-      trustAdjustment = -6;
+    } else if (isStrictFca) {
+      trustAdjustment = -7;
     } else {
       trustAdjustment = -8;
     }
+  } else if (slaDelayThreat) {
+    trustAdjustment = isStrictest ? -5 : -4;
   } else if (soundRatio >= 0.75) {
-    trustAdjustment = company.boardStrictness === 'strict' || company.boardStrictness === 'strictest' ? 4 : 5;
+    trustAdjustment = isStrictFca || isStrictest ? 4 : 5;
   } else if (soundRatio >= 0.6) {
-    trustAdjustment = company.boardStrictness === 'strict' || company.boardStrictness === 'strictest' ? 2 : 3;
+    trustAdjustment = isStrictFca || isStrictest ? 2 : 3;
+  }
+
+  // Additional penalty on strict boards when both risk surged AND delays threaten settlement SLA
+  if (meterDeltas.risk > riskSurgeThreshold && slaDelayThreat) {
+    trustAdjustment -= 2;
   }
 
   const trustAfter = clampMeter(currentMeters.trust + trustAdjustment);
   const budgetGranted = trustAfter >= 65 ? 4 : trustAfter >= 45 ? 3 : 2;
 
+  const hasM5 = company.missionIds.includes(5);
   const hasM8 = company.missionIds.includes(8);
   const hasM10 = company.missionIds.includes(10);
+  const hasM11 = company.missionIds.includes(11);
   const weekThemes: Record<number, string> = {
     1: 'AI helpers, outside tickets, and helpdesk checks',
-    2: 'short-term admin access and quarterly access reviews',
+    2: hasM5
+      ? 'short-term admin access, rogue OAuth apps, and quarterly access reviews'
+      : 'short-term admin access and quarterly access reviews',
     3: hasM8
       ? 'starters, movers, leavers, and sign-in prompt spam (MFA fatigue)'
       : 'starters, movers, and leavers',
-    4: hasM10
-      ? 'device login keys (passkeys) and temporary supplier access'
-      : 'device login key (passkey) rollout',
+    4: hasM11
+      ? 'device login keys (passkeys), temporary supplier access, and leaked service-account secrets'
+      : hasM10
+        ? 'device login keys (passkeys) and temporary supplier access'
+        : 'device login key (passkey) rollout',
     5: 'company-wide access rules',
   };
   const weekTopic = weekThemes[week] || 'identity and access controls';
 
   let boardComment: string;
-  if (meterDeltas.risk > riskSurgeThreshold) {
+  if (isStrictFca) {
+    if (meterDeltas.risk > riskSurgeThreshold && slaDelayThreat) {
+      boardComment = `Risk rose by ${pluralise(meterDeltas.risk, 'point')} and work delays hit ${currentMeters.friction}/100 in Week ${week}, putting ${company.name}'s important business services outside FCA operational resilience impact tolerances. The board demands immediate remediation on ${weekTopic}, full audit trails, and restored payment clearing continuity.`;
+    } else if (meterDeltas.risk > riskSurgeThreshold) {
+      boardComment = `Risk jumped by ${pluralise(meterDeltas.risk, 'point')} in Week ${week}, threatening FCA operational resilience across our important business services. The board expects tighter controls and verifiable audit trails on ${weekTopic} before the next review.`;
+    } else if (slaDelayThreat) {
+      boardComment = `Risk stayed contained in Week ${week}, but work delays (${currentMeters.friction}/100) threatened payment clearing continuity and FCA impact tolerances for important business services. Use scoped permissions, short-term windows, and callbacks instead of blanket blocks.`;
+    } else if (trustAdjustment >= 4 && currentMeters.friction <= company.trustedLeadBar.friction) {
+      boardComment = `Strong Week ${week} on ${weekTopic} at ${company.name}. You kept risk controlled (${currentMeters.risk}/100), protected payment clearing continuity within FCA operational resilience impact tolerances, and maintained clear audit trails for important business services. The board approved ${formatCredits(budgetGranted)} for security tools.`;
+    } else {
+      boardComment = `Steady Week ${week} covering ${weekTopic}. Important business services remained within FCA operational resilience impact tolerances and payment clearing continuity held, with room to strengthen audit trails and controls. The board approved ${formatCredits(budgetGranted)} for upcoming security tools.`;
+    }
+  } else if (meterDeltas.risk > riskSurgeThreshold) {
     boardComment =
       company.boardStrictness === 'lenient'
         ? `Risk rose by ${pluralise(meterDeltas.risk, 'point')} in Week ${week}. Since we are still maturing our security habits, we are keeping things fair, but our insurer and customers expect tighter control over ${weekTopic} next week.`
@@ -547,6 +585,9 @@ export function getEarnedSkills(
       if (req.missionId === 14) {
         addUnique('Replaced permanent admin requests with short-term elevation (just-in-time, or JIT) backed by change tickets.');
       }
+      if (req.missionId === 5) {
+        addUnique('Contained rogue legacy OAuth apps by revoking compromised app secrets, disabling non-MFA test accounts, and tightening app consent.');
+      }
       if (req.missionId === 6) {
         addUnique('Removed dormant accounts and split conflicting payment roles (separation of duties) during quarterly reviews.');
       }
@@ -561,6 +602,9 @@ export function getEarnedSkills(
       }
       if (req.missionId === 10) {
         addUnique('Governed outside supplier guest access with named sponsors, scoped job portals, and automatic contract-end expiry.');
+      }
+      if (req.missionId === 11) {
+        addUnique('Contained leaked static service-account keys by revoking exposed secrets, enforcing IP allowlists, and migrating pipelines to managed identities.');
       }
       if (req.missionId === 12) {
         addUnique('Set balanced company-wide Zero Trust rules that let verified work flow while routing risky cases to a human.');
@@ -868,6 +912,14 @@ export class GameEngine {
         (f) => f !== 'stale-accounts' && f !== 'long-lived-guest'
       );
     }
+    if (controlId === 'identity-threat-detection') {
+      this.state.carryOverFlags = this.state.carryOverFlags.filter((f) => f !== 'rogue-oauth-app');
+    }
+    if (controlId === 'secrets-scanning') {
+      this.state.carryOverFlags = this.state.carryOverFlags.filter(
+        (f) => f !== 'leaked-service-secret'
+      );
+    }
 
     this.save();
     return { ok: true };
@@ -997,7 +1049,10 @@ export class GameEngine {
     // 2. Funded control effects across all 7 controls (Weeks 1 to 5)
     if (
       this.hasControl('agent-permission-guardrails') &&
-      (request.missionId === 1 || request.id === 'req-12-2' || request.id === 'req-12-5')
+      (request.missionId === 1 ||
+        request.missionId === 5 ||
+        request.id === 'req-12-2' ||
+        request.id === 'req-12-5')
     ) {
       if (meters.risk > 0) {
         const cut = Math.min(3, meters.risk - 1);
@@ -1016,8 +1071,10 @@ export class GameEngine {
       this.hasControl('identity-threat-detection') &&
       (request.missionId === 2 ||
         request.missionId === 4 ||
+        request.missionId === 5 ||
         request.missionId === 7 ||
         request.missionId === 8 ||
+        request.missionId === 11 ||
         request.missionId === 12) &&
       meters.risk > 0
     ) {
@@ -1106,10 +1163,12 @@ export class GameEngine {
 
     if (
       this.hasControl('secrets-scanning') &&
-      (request.missionId === 6 ||
+      (request.missionId === 5 ||
+        request.missionId === 6 ||
         request.missionId === 7 ||
         request.missionId === 9 ||
         request.missionId === 10 ||
+        request.missionId === 11 ||
         request.missionId === 12)
     ) {
       if (meters.risk > 0) {
@@ -1120,7 +1179,7 @@ export class GameEngine {
         }
       }
       if (
-        request.missionId === 12 &&
+        (request.missionId === 11 || request.missionId === 12) &&
         (option.action === 'narrow' || option.action === 'time-limited') &&
         meters.friction > 0
       ) {
@@ -1133,7 +1192,7 @@ export class GameEngine {
     const matchingMembers =
       this.state.mode === 'campaign' ? this.getTeamMembersForMission(request.missionId) : [];
     if (matchingMembers.length > 0 && (option.grade === 'best' || option.grade === 'good')) {
-      const names = matchingMembers.map((m) => m.name).join(' and ');
+      const names = formatNameList(matchingMembers.map((m) => m.name));
       if (meters.friction > 0) {
         const saved = Math.min(matchingMembers.length, meters.friction);
         meters.friction = Math.max(0, meters.friction - saved);

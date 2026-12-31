@@ -219,8 +219,8 @@ describe('Agent Gate Game Engine (Core)', () => {
     expect(ending.title).toBe('Too Open');
   });
 
-  it('varies best button positions across all 40 SVL requests (and all 50 total) and recruiter mode with zero adjacent repeats', () => {
-    expect(GAME_DATA.requests).toHaveLength(50);
+  it('varies best button positions across all 40 SVL requests (and all 60 total) and recruiter mode with zero adjacent repeats', () => {
+    expect(GAME_DATA.requests).toHaveLength(60);
     const svlMissionIds = new Set([1, 2, 4, 14, 6, 7, 9, 12]);
     const svlRequests = GAME_DATA.requests.filter((r) => svlMissionIds.has(r.missionId));
     expect(svlRequests).toHaveLength(40);
@@ -427,13 +427,23 @@ describe('Stage 1: Company Packs & Campaign Map', () => {
     expect(tvh.missionIds).toEqual([1, 2, 3, 4, 6, 7, 8, 9, 10, 12]);
     expect(tvh.decisionCount).toBe(50);
 
+    const nqp = getCompanyPack('north-quay-payments');
+    expect(nqp.playable).toBe(true);
+    expect(nqp.startBudget).toBe(7);
+    expect(nqp.team).toHaveLength(4);
+    expect(nqp.trustedLeadBar).toEqual({ risk: 30, friction: 40, trust: 70 });
+    expect(nqp.carryOverMultiplier).toBe(1.5);
+    expect(nqp.boardStrictness).toBe('strict');
+    expect(nqp.missionIds).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(nqp.decisionCount).toBe(60);
+
     const locked = COMPANY_PACKS.filter((c) => !c.playable);
-    expect(locked).toHaveLength(2);
-    expect(locked.map((c) => c.id)).toEqual(['north-quay-payments', 'cambrian-water']);
+    expect(locked).toHaveLength(1);
+    expect(locked.map((c) => c.id)).toEqual(['cambrian-water']);
 
     const engine = new GameEngine();
     expect(engine.selectCompany('taff-vale-housing')).toBe(true);
-    expect(engine.selectCompany('north-quay-payments')).toBe(false);
+    expect(engine.selectCompany('north-quay-payments')).toBe(true);
     expect(engine.selectCompany('cambrian-water')).toBe(false);
     expect(engine.selectCompany('severn-valley-logistics')).toBe(true);
   });
@@ -575,13 +585,15 @@ describe('Stage 1: Budget, Controls & Team Assignments', () => {
 });
 
 describe('Stage 1: Policy Board, Carry-Over Flags & Board Meetings', () => {
-  it('applies policy choices once per domain with identity reach and logs outcomes across SVL (8) and TVH (10) domains', () => {
-    expect(POLICY_DECISION_AREAS).toHaveLength(10);
-    expect(FOCUS_AREAS).toHaveLength(10);
+  it('applies policy choices once per domain with identity reach and logs outcomes across SVL (8), TVH (10), and NQP (12) domains', () => {
+    expect(POLICY_DECISION_AREAS).toHaveLength(12);
+    expect(FOCUS_AREAS).toHaveLength(12);
     expect(getPolicyAreasForCompany(getCompanyPack('severn-valley-logistics'))).toHaveLength(8);
     expect(getFocusAreasForCompany(getCompanyPack('severn-valley-logistics'))).toHaveLength(8);
     expect(getPolicyAreasForCompany(getCompanyPack('taff-vale-housing'))).toHaveLength(10);
     expect(getFocusAreasForCompany(getCompanyPack('taff-vale-housing'))).toHaveLength(10);
+    expect(getPolicyAreasForCompany(getCompanyPack('north-quay-payments'))).toHaveLength(12);
+    expect(getFocusAreasForCompany(getCompanyPack('north-quay-payments'))).toHaveLength(12);
     for (const area of POLICY_DECISION_AREAS) {
       expect(area.options.length).toBeGreaterThanOrEqual(4);
     }
@@ -803,6 +815,7 @@ describe('Full 5-Week Campaign: Deterministic Balance Simulation & Integrity (Se
       'src/data/missions-week2.ts',
       'src/data/missions-week3-5.ts',
       'src/data/missions-taff-vale.ts',
+      'src/data/missions-north-quay.ts',
       'src/engine/reskin.ts',
       'src/engine/state.ts',
       'src/engine/simulation.ts',
@@ -1093,6 +1106,414 @@ describe('Checkpoint 2: Taff Vale Housing (10 Missions, 50 Cases, Standard Diffi
     engine.startCampaign('taff-vale-housing');
     const orderedIds = engine.getPlayableMissionsForCompany().flatMap((m) => m.requestIds);
     expect(orderedIds).toHaveLength(50);
+    const orderedBest = orderedIds.map((id) => {
+      const req = GAME_DATA.requests.find((r) => r.id === id)!;
+      return req.options.findIndex((o) => o.grade === 'best');
+    });
+    for (let i = 1; i < orderedBest.length; i++) {
+      expect(orderedBest[i]).not.toBe(orderedBest[i - 1]);
+    }
+  });
+});
+
+describe('Checkpoint 3: North Quay Payments (12 Missions, 60 Cases, Hard Difficulty)', () => {
+  it('builds the full 12-mission campaign map for North Quay Payments with all 12 missions playable', () => {
+    const nqp = getCompanyPack('north-quay-payments');
+    const map = getCampaignMapForCompany(nqp);
+    expect(map).toHaveLength(12);
+    expect(map.filter((m) => m.playableMissionId !== undefined)).toHaveLength(12);
+    expect(map.map((m) => m.planNumber)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  });
+
+  it('completes a full 12-mission, 5-week, 4-board-check-in North Quay playthrough across all key endings', () => {
+    // 1. Best play -> Trusted Lead with 6000/6000 (100% score)
+    const engine = new GameEngine();
+    playFullCampaign(
+      engine,
+      (reqId) => {
+        const req = GAME_DATA.requests.find((r) => r.id === reqId)!;
+        return req.options.find((o) => o.grade === 'best')!.action;
+      },
+      true,
+      true,
+      'north-quay-payments'
+    );
+
+    expect(engine.state.screen).toBe('report');
+    expect(engine.state.decisions).toHaveLength(60);
+    expect(engine.state.completedMissionIds).toHaveLength(12);
+    expect(engine.state.boardMeetings).toHaveLength(4);
+    expect(engine.state.boardMeetings.map((b) => b.week)).toEqual([1, 2, 3, 4]);
+    expect(engine.state.currentWeek).toBe(5);
+    expect(engine.state.score).toBe(6000);
+    expect(engine.getMaxPossibleScore()).toBe(6000);
+    expect(engine.state.meters.risk).toBeLessThanOrEqual(30);
+    expect(engine.state.meters.friction).toBeLessThanOrEqual(40);
+    expect(engine.state.meters.trust).toBeGreaterThanOrEqual(70);
+    expect(engine.getEnding().id).toBe('trusted-lead');
+    expect(engine.getEarnedSkills().length).toBeGreaterThanOrEqual(12);
+
+    // Every strict board check-in references FCA operational resilience & important business services
+    for (const meeting of engine.state.boardMeetings) {
+      expect(meeting.boardComment).toMatch(/FCA operational resilience/i);
+      expect(meeting.boardComment).toMatch(/important business services/i);
+    }
+
+    // 2. Best with proactive lead setup (12 policies, controls, 4 team members) -> Trusted Lead
+    const leadBest = runCampaignSimulation('best-with-lead-setup', {
+      companyId: 'north-quay-payments',
+    });
+    expect(leadBest.endingId).toBe('trusted-lead');
+    expect(leadBest.decisionsCount).toBe(60);
+    expect(leadBest.boardMeetingsCount).toBe(4);
+    expect(leadBest.score).toBe(6000);
+    expect(leadBest.controlsBought.length).toBeGreaterThanOrEqual(7);
+
+    // 3. Always allow -> Breach
+    const allowRes = runCampaignSimulation('always-allow', {
+      companyId: 'north-quay-payments',
+    });
+    expect(allowRes.decisionsCount).toBe(60);
+    expect(allowRes.breachOccurred).toBe(true);
+    expect(allowRes.endingId).toBe('breach');
+
+    // 4. Always deny -> Locked Down
+    const denyRes = runCampaignSimulation('always-deny', {
+      companyId: 'north-quay-payments',
+    });
+    expect(denyRes.decisionsCount).toBe(60);
+    expect(denyRes.meters.friction).toBeGreaterThanOrEqual(65);
+    expect(denyRes.endingId).toBe('locked-down');
+
+    // 5. Mixed runs -> pass without breach (Holding the Line or Trusted Lead)
+    const cautious = runCampaignSimulation('mixed-cautious', {
+      companyId: 'north-quay-payments',
+    });
+    expect(cautious.decisionsCount).toBe(60);
+    expect(cautious.breachOccurred).toBe(false);
+    expect(['holding-the-line', 'trusted-lead']).toContain(cautious.endingId);
+
+    const recovery = runCampaignSimulation('mixed-recovery', {
+      companyId: 'north-quay-payments',
+    });
+    expect(recovery.decisionsCount).toBe(60);
+    expect(recovery.breachOccurred).toBe(false);
+    expect(['holding-the-line', 'trusted-lead']).toContain(recovery.endingId);
+
+    // 6. 100 seeded random runs complete cleanly with varied endings
+    const tally = runSeededBatchSimulation(100, 'north-quay-payments');
+    expect(Object.values(tally).reduce((a, b) => a + b, 0)).toBe(100);
+    expect(tally['breach'] + tally['too-open'] + tally['holding-the-line']).toBeGreaterThan(0);
+  });
+
+  it('is strictly harder than Taff Vale Housing, which is strictly harder than Severn Valley, under identical suboptimal/random strategies', () => {
+    // 1. Strict board check-ins penalise risk surges AND settlement SLA delays harder on North Quay
+    const svl = getCompanyPack('severn-valley-logistics');
+    const tvh = getCompanyPack('taff-vale-housing');
+    const nqp = getCompanyPack('north-quay-payments');
+
+    const surgeSvl = evaluateBoardMeeting({
+      week: 2,
+      company: svl,
+      currentMeters: { risk: 40, friction: 46, trust: 50 },
+      weekStartMeters: { risk: 24, friction: 30, trust: 50 },
+      weekDecisions: [],
+      carryOverFlags: [],
+    });
+    const surgeTvh = evaluateBoardMeeting({
+      week: 2,
+      company: tvh,
+      currentMeters: { risk: 40, friction: 46, trust: 50 },
+      weekStartMeters: { risk: 24, friction: 30, trust: 50 },
+      weekDecisions: [],
+      carryOverFlags: [],
+    });
+    const surgeNqp = evaluateBoardMeeting({
+      week: 2,
+      company: nqp,
+      currentMeters: { risk: 40, friction: 46, trust: 50 },
+      weekStartMeters: { risk: 24, friction: 30, trust: 50 },
+      weekDecisions: [],
+      carryOverFlags: ['rogue-oauth-app'],
+    });
+
+    expect(surgeNqp.trustAdjustment).toBeLessThan(surgeTvh.trustAdjustment);
+    expect(surgeTvh.trustAdjustment).toBeLessThan(surgeSvl.trustAdjustment);
+    expect(surgeNqp.boardComment).toMatch(/FCA operational resilience/i);
+    expect(surgeNqp.boardComment).toMatch(/important business services/i);
+    expect(surgeNqp.boardComment).toMatch(/payment clearing continuity/i);
+
+    // 2. Across 100 identical seeded random runs, breach/fail pressure rises strictly SVL < TVH < NQP
+    const svlTally = runSeededBatchSimulation(100, 'severn-valley-logistics');
+    const tvhTally = runSeededBatchSimulation(100, 'taff-vale-housing');
+    const nqpTally = runSeededBatchSimulation(100, 'north-quay-payments');
+
+    const svlBreaches = svlTally.breach + svlTally['too-open'];
+    const tvhBreaches = tvhTally.breach + tvhTally['too-open'];
+    const nqpBreaches = nqpTally.breach + nqpTally['too-open'];
+
+    expect(nqpTally.breach).toBeGreaterThan(tvhTally.breach);
+    expect(tvhTally.breach).toBeGreaterThan(svlTally.breach);
+    expect(nqpBreaches).toBeGreaterThanOrEqual(tvhBreaches);
+    expect(tvhBreaches).toBeGreaterThanOrEqual(svlBreaches);
+
+    // 3. Under an identical suboptimal strategy (allow every 4th case, good on every 3rd, best otherwise)
+    const runSuboptimal = (companyId: CompanyPackId) => {
+      const eng = new GameEngine();
+      let idx = 0;
+      playFullCampaign(
+        eng,
+        (reqId) => {
+          idx++;
+          const req = GAME_DATA.requests.find((r) => r.id === reqId)!;
+          if (idx % 4 === 0) return 'allow';
+          if (idx % 3 === 0) return (req.options.find((o) => o.grade === 'good') || req.options[0]).action;
+          return req.options.find((o) => o.grade === 'best')!.action;
+        },
+        true,
+        true,
+        companyId
+      );
+      return eng.state.meters;
+    };
+
+    const mSvl = runSuboptimal('severn-valley-logistics');
+    const mTvh = runSuboptimal('taff-vale-housing');
+    const mNqp = runSuboptimal('north-quay-payments');
+    expect(mNqp.risk).toBeGreaterThan(mTvh.risk);
+    expect(mTvh.risk).toBeGreaterThan(mSvl.risk);
+  });
+
+  it('supports independent 4-person team assignments and weekly auto-distribution for North Quay Payments', () => {
+    const engine = new GameEngine();
+    engine.startCampaign('north-quay-payments');
+    expect(engine.state.team).toHaveLength(4);
+    const [hannah, dev, callum, priya] = engine.state.team;
+    expect(hannah.name).toBe('Hannah Reid');
+    expect(dev.name).toBe('Dev Malik');
+    expect(callum.name).toBe('Callum Ward');
+    expect(priya.name).toBe('Priya Nair');
+
+    // Assign all 4 team members to distinct Week 2 / Week 4 missions
+    expect(engine.assignTeamFocus(hannah.id, 'access-cleanup')).toBe(true);
+    expect(engine.assignTeamFocus(dev.id, 'helpdesk-checks')).toBe(true);
+    expect(engine.assignTeamFocus(callum.id, 'jit-admin')).toBe(true);
+    expect(engine.assignTeamFocus(priya.id, 'oauth-governance')).toBe(true);
+
+    // Priya's focus on Mission 5 (req-5-1 good option normally +1 friction -> 0)
+    engine.state.currentMissionId = 5;
+    engine.state.currentRequestIndex = 0;
+    engine.state.screen = 'desk';
+    engine.makeDecision('time-limited');
+    expect(engine.state.lastDecision!.metersDelta.friction).toBe(0);
+    expect(engine.state.lastDecision!.modifierNotes.some((n) => n.includes('Priya Nair'))).toBe(
+      true
+    );
+
+    // Callum's focus on Mission 11 (secret-hygiene) reduces friction on req-11-1 good option (+1 -> 0)
+    expect(engine.assignTeamFocus(callum.id, 'secret-hygiene')).toBe(true);
+    engine.state.currentMissionId = 11;
+    engine.state.currentRequestIndex = 0;
+    engine.state.screen = 'desk';
+    engine.resetRequestState();
+    engine.makeDecision('time-limited');
+    expect(engine.state.lastDecision!.metersDelta.friction).toBe(0);
+    expect(engine.state.lastDecision!.modifierNotes.some((n) => n.includes('Callum Ward'))).toBe(
+      true
+    );
+
+    // Advancing to Week 2 auto-distributes all 4 team members across Missions 4, 5, and 6
+    const engine2 = new GameEngine();
+    engine2.startCampaign('north-quay-payments');
+    engine2.state.completedMissionIds = [1, 2, 4];
+    engine2.advanceToNextWeek();
+    expect(engine2.state.currentWeek).toBe(2);
+    expect(new Set(engine2.state.team.map((m) => m.focusArea))).toEqual(
+      new Set(['jit-admin', 'oauth-governance', 'access-cleanup'])
+    );
+
+    // Advancing to Week 4 auto-distributes all 4 team members across Missions 9, 10, and 11
+    engine2.state.completedMissionIds = [1, 2, 4, 14, 5, 6, 7, 8];
+    engine2.advanceToNextWeek();
+    expect(engine2.state.currentWeek).toBe(4);
+    expect(new Set(engine2.state.team.map((m) => m.focusArea))).toEqual(
+      new Set(['passkey-support', 'supplier-access', 'secret-hygiene'])
+    );
+  });
+
+  it('reskins all 12 North Quay Payments missions, requests, evidence, policies, and reports with zero SVL or TVH leaks', () => {
+    const engine = new GameEngine();
+    playFullCampaign(
+      engine,
+      (reqId) => {
+        const req = GAME_DATA.requests.find((r) => r.id === reqId)!;
+        return req.options.find((o) => o.grade === 'best')!.action;
+      },
+      true,
+      true,
+      'north-quay-payments'
+    );
+
+    const forbidden = [
+      /Severn Valley/i,
+      /svl\.example/i,
+      /Taff Vale/i,
+      /tvh\.example/i,
+      /\bBristol\b/i,
+      /\bSam Patel\b/,
+      /\bOwen Pritchard\b/,
+      /\bNadia Khan\b/,
+    ];
+
+    const missions = engine.getPlayableMissionsForCompany();
+    expect(missions).toHaveLength(12);
+
+    let sawNqpDomain = false;
+    let sawNorthQuayName = false;
+    const seenHelpers = new Set<string>();
+
+    for (const m of missions) {
+      const mText = JSON.stringify(m);
+      for (const rx of forbidden) {
+        expect(mText, `Leftover ${rx} in mission ${m.id}`).not.toMatch(rx);
+      }
+      for (const reqId of m.requestIds) {
+        const req = engine.getRequestById(reqId)!;
+        seenHelpers.add(req.escalation.raisedBy);
+        const rText = JSON.stringify(req);
+        if (rText.includes('nqp.example')) sawNqpDomain = true;
+        if (rText.includes('North Quay')) sawNorthQuayName = true;
+        for (const rx of forbidden) {
+          expect(rText, `Leftover ${rx} in request ${reqId}`).not.toMatch(rx);
+        }
+        for (const ev of engine.getEvidenceForRequest(req)) {
+          const eText = JSON.stringify(ev);
+          if (eText.includes('nqp.example')) sawNqpDomain = true;
+          for (const rx of forbidden) {
+            expect(eText, `Leftover ${rx} in evidence ${ev.id}`).not.toMatch(rx);
+          }
+        }
+      }
+    }
+
+    // All 4 named North Quay team members escalate cases across the 12 missions
+    expect(seenHelpers.has('Hannah Reid')).toBe(true);
+    expect(seenHelpers.has('Dev Malik')).toBe(true);
+    expect(seenHelpers.has('Callum Ward')).toBe(true);
+    expect(seenHelpers.has('Priya Nair')).toBe(true);
+
+    for (const area of engine.getPolicyAreas()) {
+      const aText = JSON.stringify(area);
+      for (const rx of forbidden) {
+        expect(aText, `Leftover ${rx} in policy area ${area.id}`).not.toMatch(rx);
+      }
+    }
+
+    for (const focus of engine.getFocusAreas('Hannah Reid')) {
+      const fText = JSON.stringify(focus);
+      for (const rx of forbidden) {
+        expect(fText, `Leftover ${rx} in focus area ${focus.id}`).not.toMatch(rx);
+      }
+    }
+
+    const md = engine.generateMarkdownReport();
+    expect(md).toContain('North Quay Payments');
+    for (const rx of forbidden) {
+      expect(md, `Leftover ${rx} in Markdown report`).not.toMatch(rx);
+    }
+
+    expect(sawNqpDomain).toBe(true);
+    expect(sawNorthQuayName).toBe(true);
+  });
+
+  it('triggers rogue-oauth-app in Mission 5 and leaked-service-secret in Mission 11, amplifies later risk at 1.5x, and clears via controls', () => {
+    const engine = new GameEngine();
+    engine.startCampaign('north-quay-payments');
+
+    // Mission 5 (req-5-1): Leave rogue test OAuth app running -> sets rogue-oauth-app
+    engine.state.currentMissionId = 5;
+    engine.state.currentRequestIndex = 0;
+    engine.state.screen = 'desk';
+    engine.makeDecision('allow');
+    engine.pickReason(1);
+    expect(engine.state.carryOverFlags).toContain('rogue-oauth-app');
+
+    // Week 4 Mission 9 (req-9-1) reads rogue-oauth-app: base allow risk +8 * 1.5 = 12
+    engine.state.currentMissionId = 9;
+    engine.state.currentRequestIndex = 0;
+    engine.state.screen = 'desk';
+    engine.resetRequestState();
+    engine.makeDecision('allow');
+    expect(engine.state.lastDecision!.carryOverAffected).toBe(true);
+    expect(engine.state.lastDecision!.metersDelta.risk).toBe(12);
+
+    // Week 4 Mission 10 (req-10-1) reads rogue-oauth-app: base allow risk +9 * 1.5 = 13.5 -> 14
+    engine.state.currentMissionId = 10;
+    engine.state.currentRequestIndex = 0;
+    engine.state.screen = 'desk';
+    engine.resetRequestState();
+    engine.makeDecision('allow');
+    expect(engine.state.lastDecision!.carryOverAffected).toBe(true);
+    expect(engine.state.lastDecision!.metersDelta.risk).toBe(14);
+
+    // Week 4 Mission 11 (req-11-1) reads rogue-oauth-app: base allow risk +10 * 1.5 = 15
+    engine.state.currentMissionId = 11;
+    engine.state.currentRequestIndex = 0;
+    engine.state.screen = 'desk';
+    engine.resetRequestState();
+    engine.makeDecision('allow');
+    expect(engine.state.lastDecision!.carryOverAffected).toBe(true);
+    expect(engine.state.lastDecision!.metersDelta.risk).toBe(15);
+
+    // Buying identity-threat-detection clears rogue-oauth-app
+    expect(engine.buyControl('identity-threat-detection').ok).toBe(true);
+    expect(engine.state.carryOverFlags).not.toContain('rogue-oauth-app');
+
+    // Fresh engine to verify leaked-service-secret at raw 1.5x in Week 5 Mission 12
+    const engine2 = new GameEngine();
+    engine2.startCampaign('north-quay-payments');
+
+    // Mission 11 (req-11-1): Wait until Friday release -> sets leaked-service-secret
+    engine2.state.currentMissionId = 11;
+    engine2.state.currentRequestIndex = 0;
+    engine2.state.screen = 'desk';
+    engine2.makeDecision('allow');
+    engine2.pickReason(1);
+    expect(engine2.state.carryOverFlags).toContain('leaked-service-secret');
+
+    // Week 5 Mission 12 (req-12-1) reads leaked-service-secret: base allow risk +9 * 1.5 = 13.5 -> 14
+    engine2.state.currentMissionId = 12;
+    engine2.state.currentRequestIndex = 0;
+    engine2.state.screen = 'desk';
+    engine2.resetRequestState();
+    engine2.makeDecision('allow');
+    expect(engine2.state.lastDecision!.carryOverAffected).toBe(true);
+    expect(engine2.state.lastDecision!.metersDelta.risk).toBe(14);
+
+    // Buying secrets-scanning clears leaked-service-secret
+    expect(engine2.buyControl('secrets-scanning').ok).toBe(true);
+    expect(engine2.state.carryOverFlags).not.toContain('leaked-service-secret');
+  });
+
+  it('spreads best button positions across Missions 5 and 11 and North Quay 60-request playthrough order with zero adjacent repeats', () => {
+    const m5Reqs = GAME_DATA.requests.filter((r) => r.missionId === 5);
+    const m11Reqs = GAME_DATA.requests.filter((r) => r.missionId === 11);
+    expect(m5Reqs).toHaveLength(5);
+    expect(m11Reqs).toHaveLength(5);
+
+    const newIndices = [...m5Reqs, ...m11Reqs].map((r) =>
+      r.options.findIndex((o) => o.grade === 'best')
+    );
+    expect(new Set(newIndices)).toEqual(new Set([0, 1, 2, 3]));
+    for (let i = 1; i < newIndices.length; i++) {
+      expect(newIndices[i]).not.toBe(newIndices[i - 1]);
+    }
+
+    // Full 60-request North Quay playthrough order has zero adjacent repeats
+    const engine = new GameEngine();
+    engine.startCampaign('north-quay-payments');
+    const orderedIds = engine.getPlayableMissionsForCompany().flatMap((m) => m.requestIds);
+    expect(orderedIds).toHaveLength(60);
     const orderedBest = orderedIds.map((id) => {
       const req = GAME_DATA.requests.find((r) => r.id === id)!;
       return req.options.findIndex((o) => o.grade === 'best');

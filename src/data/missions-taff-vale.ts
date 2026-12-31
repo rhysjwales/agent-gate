@@ -696,8 +696,8 @@ export const TAFF_VALE_REQUESTS: Request[] = [
       setsFlags: {
         allow: ['long-lived-guest'],
       },
-      readsFlags: ['stale-accounts'],
-      carryOverNote: 'Knock-on risk (carry-over): dormant accounts left open earlier make long-lived contractor logins much harder to spot and audit. Risk costs rise by 35%.',
+      readsFlags: ['stale-accounts', 'rogue-oauth-app'],
+      carryOverNote: 'Knock-on risk (carry-over): dormant accounts or rogue OAuth apps left open earlier make long-lived contractor logins much harder to spot and audit. Risk costs rise by 35%.',
       signInTelemetry: {
         sourceIp: '198.51.100.62 (Cymru Gas Safety Cardiff office)',
         location: 'Cardiff, UK',
@@ -916,8 +916,8 @@ export const TAFF_VALE_REQUESTS: Request[] = [
       setsFlags: {
         allow: ['long-lived-guest'],
       },
-      readsFlags: ['standing-admin'],
-      carryOverNote: 'Knock-on risk (carry-over): permanent admin gaps left open in Week 2 increase the fallout if an outside agency account is compromised. Risk costs rise by 35%.',
+      readsFlags: ['standing-admin', 'rogue-oauth-app'],
+      carryOverNote: 'Knock-on risk (carry-over): permanent admin or rogue OAuth app gaps left open in Week 2 increase the fallout if an outside agency account is compromised. Risk costs rise by 35%.',
       signInTelemetry: {
         sourceIp: '198.51.100.95 (Cardiff Bay Digital Agency studio)',
         location: 'Cardiff, UK',
@@ -1139,8 +1139,8 @@ export const TAFF_VALE_REQUESTS: Request[] = [
       setsFlags: {
         allow: ['long-lived-guest'],
       },
-      readsFlags: ['stale-accounts', 'standing-admin'],
-      carryOverNote: 'Knock-on risk (carry-over): earlier stale-account or permanent-admin issues make an open contractor template doubly risky ahead of Week 5. Risk costs rise by 35%.',
+      readsFlags: ['stale-accounts', 'standing-admin', 'rogue-oauth-app'],
+      carryOverNote: 'Knock-on risk (carry-over): earlier stale-account, rogue OAuth app, or permanent-admin issues make an open contractor template doubly risky ahead of Week 5. Risk costs rise by 35%.',
       signInTelemetry: {
         sourceIp: '18 regional South Wales maintenance suppliers',
         location: 'Cardiff, Pontypridd, Merthyr, Bridgend contractors',

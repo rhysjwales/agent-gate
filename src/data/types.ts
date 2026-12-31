@@ -39,11 +39,13 @@ export type PolicyDomainId =
   | 'external-tickets'
   | 'helpdesk-resets'
   | 'admin-elevation'
+  | 'oauth-governance'
   | 'access-reviews'
   | 'jml-lifecycle'
   | 'mfa-fatigue'
   | 'passkey-rollout'
   | 'supplier-access'
+  | 'secret-hygiene'
   | 'company-access-baseline';
 
 export type CarryOverFlagId =
@@ -51,9 +53,11 @@ export type CarryOverFlagId =
   | 'agent-payment-rights'
   | 'unchecked-helpdesk-resets'
   | 'standing-admin'
+  | 'rogue-oauth-app'
   | 'stale-accounts'
   | 'weak-mfa'
-  | 'long-lived-guest';
+  | 'long-lived-guest'
+  | 'leaked-service-secret';
 
 export type ControlId =
   | 'pim'
@@ -69,11 +73,13 @@ export type FocusAreaId =
   | 'ticket-triage'
   | 'helpdesk-checks'
   | 'jit-admin'
+  | 'oauth-governance'
   | 'access-cleanup'
   | 'hr-sync'
   | 'mfa-fatigue'
   | 'passkey-support'
   | 'supplier-access'
+  | 'secret-hygiene'
   | 'policy-triage';
 
 export type CompanyPackId =

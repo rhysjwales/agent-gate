@@ -31,6 +31,15 @@ import {
   TAFF_VALE_REQUESTS,
   TAFF_VALE_SCOPES,
 } from './missions-taff-vale';
+import {
+  NORTH_QUAY_EVIDENCE,
+  NORTH_QUAY_IDENTITIES,
+  NORTH_QUAY_MISSIONS,
+  NORTH_QUAY_POLICIES,
+  NORTH_QUAY_REFERENCES,
+  NORTH_QUAY_REQUESTS,
+  NORTH_QUAY_SCOPES,
+} from './missions-north-quay';
 
 export const GAME_DATA: GameData = {
   identities: [
@@ -48,6 +57,7 @@ export const GAME_DATA: GameData = {
     ...WEEK2_IDENTITIES,
     ...WEEK3_5_IDENTITIES,
     ...TAFF_VALE_IDENTITIES,
+    ...NORTH_QUAY_IDENTITIES,
   ],
   policies: [
     {
@@ -68,6 +78,7 @@ export const GAME_DATA: GameData = {
     ...WEEK2_POLICIES,
     ...WEEK3_5_POLICIES,
     ...TAFF_VALE_POLICIES,
+    ...NORTH_QUAY_POLICIES,
   ],
   references: [
     { id: 'iso-5-15', title: 'ISO/IEC 27001:2022 Annex A 5.15 Access control', url: 'https://www.iso.org/standard/27001' },
@@ -79,6 +90,7 @@ export const GAME_DATA: GameData = {
     { id: 'ms-learn-ca', title: 'Microsoft Learn: Conditional Access overview', url: 'https://learn.microsoft.com/en-us/entra/identity/conditional-access/overview' },
     ...WEEK2_REFERENCES,
     ...WEEK3_5_REFERENCES,
+    ...NORTH_QUAY_REFERENCES,
   ],
   scopeExplanations: [
     {
@@ -151,6 +163,7 @@ export const GAME_DATA: GameData = {
     ...WEEK2_SCOPES,
     ...WEEK3_5_SCOPES,
     ...TAFF_VALE_SCOPES,
+    ...NORTH_QUAY_SCOPES,
   ],
   missions: [
     {
@@ -204,6 +217,7 @@ export const GAME_DATA: GameData = {
     ...WEEK2_MISSIONS,
     ...WEEK3_5_MISSIONS,
     ...TAFF_VALE_MISSIONS,
+    ...NORTH_QUAY_MISSIONS,
   ],
   requests: [
     // =========================================================================
@@ -1218,6 +1232,7 @@ export const GAME_DATA: GameData = {
     ...WEEK2_REQUESTS,
     ...WEEK3_5_REQUESTS,
     ...TAFF_VALE_REQUESTS,
+    ...NORTH_QUAY_REQUESTS,
   ],
 };
 
@@ -1455,4 +1470,5 @@ export const EVIDENCE_DATA: Evidence[] = [
   ...WEEK2_EVIDENCE,
   ...WEEK3_5_EVIDENCE,
   ...TAFF_VALE_EVIDENCE,
+  ...NORTH_QUAY_EVIDENCE,
 ];

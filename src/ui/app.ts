@@ -2,6 +2,7 @@ import {
   EndingId,
   formatBreachEventText,
   formatCredits,
+  formatNameList,
   formatReadableRequestLabel,
   formatTokenActingFor,
   formatTokenDate,
@@ -533,7 +534,7 @@ export class App {
     const company = this.engine.getCompany();
     const teamNames =
       this.engine.state.team.length > 1
-        ? `${this.engine.state.team.map((m) => m.name).join(' and ')} run daily security and service desk operations and send`
+        ? `${formatNameList(this.engine.state.team.map((m) => m.name))} run daily security and service desk operations and send`
         : `${this.engine.state.team[0]?.name || 'Sam Patel'} runs daily IT and sends`;
     const guideWho =
       this.engine.state.team.length > 1
@@ -933,9 +934,9 @@ export class App {
           ]),
           el('div', { className: 'dossier-block' }, [
             el('span', { className: 'dossier-label' }, ['Playable Companies']),
-            el('span', { className: 'dossier-value' }, ['Severn Valley & Taff Vale (5 Weeks)']),
+            el('span', { className: 'dossier-value' }, ['3 UK Companies Playable (5 Weeks)']),
             el('span', { className: 'dossier-sub' }, [
-              'Start at Severn Valley Logistics (8 missions, 40 cases) or step up to Taff Vale Housing (10 missions, 50 cases), with 2 tougher UK firms coming soon.',
+              'Start at Severn Valley Logistics (8 missions, 40 cases), step up to Taff Vale Housing (10 missions, 50 cases), or tackle North Quay Payments (12 missions, 60 cases), with Cambrian Water coming soon.',
             ]),
           ]),
         ]),
@@ -1012,7 +1013,7 @@ export class App {
         el('span', { className: 'console-eyebrow' }, ['Pick Your Challenge']),
         el('h1', { className: 'page-heading' }, ['Choose Your Company']),
         el('p', { className: 'briefing-text' }, [
-          'Start at Severn Valley Logistics to learn the ropes with a forgiving board, or take on Taff Vale Housing (Standard) with 2 team members, MFA fatigue, and supplier guest access across 10 missions. Two tougher UK companies are coming soon.',
+          'Start at Severn Valley Logistics (Starter), step up to Taff Vale Housing (Standard, 10 missions), or lead a 4-person team at FCA-regulated North Quay Payments (Hard, all 12 missions). Cambrian Water (Expert) is coming soon.',
         ]),
       ]),
 
@@ -1339,18 +1340,31 @@ export class App {
               formatCredits(this.engine.state.budgetCredits),
             ]),
           ]),
-          ...teamMembers.map((member) => {
-            const memberFocus = this.engine
-              .getFocusAreas(member.name)
-              .find((f) => f.id === member.focusArea);
-            return el('div', { className: 'team-mini-box' }, [
-              el('strong', {}, [`${member.name} (${member.role})`]),
-              el('span', { className: 'mini-sub' }, [
-                `This week's focus: ${memberFocus?.label || 'Not set'}`,
-              ]),
-              el('span', { className: 'mini-effect' }, [memberFocus?.effectSummary || '']),
-            ]);
-          }),
+          el(
+            'div',
+            { className: teamMembers.length >= 3 ? 'team-mini-grid' : 'team-mini-stack' },
+            teamMembers.map((member) => {
+              const memberFocus = this.engine
+                .getFocusAreas(member.name)
+                .find((f) => f.id === member.focusArea);
+              return el('div', { className: 'team-mini-box' }, [
+                el('strong', {}, [
+                  teamMembers.length >= 3 ? member.name : `${member.name} (${member.role})`,
+                ]),
+                teamMembers.length >= 3
+                  ? el('span', { className: 'mini-role mono' }, [member.role])
+                  : null,
+                el('span', { className: 'mini-sub' }, [
+                  teamMembers.length >= 3
+                    ? `Focus: ${memberFocus?.shortLabel || memberFocus?.label || 'Not set'}`
+                    : `This week's focus: ${memberFocus?.label || 'Not set'}`,
+                ]),
+                teamMembers.length < 3
+                  ? el('span', { className: 'mini-effect' }, [memberFocus?.effectSummary || ''])
+                  : null,
+              ]);
+            })
+          ),
           el('div', { className: 'controls-mini-list' }, [
             el('span', { className: 'ev-k' }, ['Tools Owned']),
             this.engine.state.ownedControls.length > 0
@@ -1598,66 +1612,167 @@ export class App {
         ]),
       ]),
 
-      ...team.map((member, memberIdx) => {
-        const firstName = member.name.split(' ')[0];
-        const orderedFocus = [...this.engine.getFocusAreas(member.name)].sort((a, b) => {
-          const aNow = a.week === currentWeek ? 0 : a.week > currentWeek ? 1 : 2;
-          const bNow = b.week === currentWeek ? 0 : b.week > currentWeek ? 1 : 2;
-          if (aNow !== bNow) return aNow - bNow;
-          return a.week - b.week;
-        });
-
-        return el('section', { className: 'command-card' }, [
-          el('div', { className: 'command-card-head' }, [
-            el('div', {}, [
-              el('span', { className: 'type-badge human' }, [
-                isMultiTeam ? `Team Member ${memberIdx + 1} of ${team.length}` : 'Your Helper',
-              ]),
-              el('h2', { className: 'card-heading', style: 'margin-top: 0.35rem;' }, [
-                `${member.name} - ${member.role}`,
-              ]),
-            ]),
-            el('span', { className: 'mono', style: 'font-size: 0.76rem; color: var(--color-accent-bright);' }, [
-              member.department,
-            ]),
-          ]),
-          el('p', { className: 'mini-sub' }, [
-            `Choose ${firstName}'s main focus for Week ${currentWeek}. ${firstName} will spot clues early and reduce delays in that mission:`,
-          ]),
-          el(
+      team.length >= 3
+        ? el(
             'div',
-            { className: 'focus-options-grid' },
-            orderedFocus.map((focus) => {
-              const isSelected = member.focusArea === focus.id;
-              const isThisWeek = focus.week === currentWeek;
-              return el(
-                'button',
-                {
-                  type: 'button',
-                  className: `policy-option-btn ${isSelected ? 'selected' : ''}`.trim(),
-                  'aria-pressed': String(isSelected),
-                  onclick: () => {
-                    this.engine.assignTeamFocus(member.id, focus.id);
-                    this.render();
-                  },
-                },
-                [
-                  el('div', { className: 'policy-option-head' }, [
-                    el('strong', {}, [focus.label]),
-                    isSelected
-                      ? el('span', { className: 'selected-tag mono' }, ['Assigned'])
-                      : el('span', { className: 'mono', style: 'font-size: 0.72rem; color: var(--color-text-muted);' }, [
-                          isThisWeek ? `Week ${focus.week} (Now)` : `Week ${focus.week}`,
-                        ]),
+            { className: 'team-roster-grid' },
+            team.map((member, memberIdx) => {
+              const firstName = member.name.split(' ')[0];
+              const allFocus = this.engine.getFocusAreas(member.name);
+              const orderedFocus = [...allFocus].sort((a, b) => {
+                const aNow = a.week === currentWeek ? 0 : a.week > currentWeek ? 1 : 2;
+                const bNow = b.week === currentWeek ? 0 : b.week > currentWeek ? 1 : 2;
+                if (aNow !== bNow) return aNow - bNow;
+                return a.week - b.week;
+              });
+              const thisWeekFocus = orderedFocus.filter((f) => f.week === currentWeek);
+              const currentFocusDef = allFocus.find((f) => f.id === member.focusArea);
+              const selectId = `focus-select-${member.id}`;
+
+              return el('section', { className: 'command-card team-roster-card' }, [
+                el('div', { className: 'command-card-head' }, [
+                  el('div', {}, [
+                    el('span', { className: 'type-badge human' }, [
+                      `Team Member ${memberIdx + 1} of ${team.length}`,
+                    ]),
+                    el('h2', { className: 'card-heading', style: 'margin-top: 0.35rem;' }, [
+                      `${member.name} - ${member.role}`,
+                    ]),
                   ]),
-                  el('span', { className: 'policy-option-text' }, [focus.description]),
-                  el('span', { className: 'focus-effect-line' }, [focus.effectSummary]),
-                ]
-              );
+                  el(
+                    'span',
+                    { className: 'mono', style: 'font-size: 0.74rem; color: var(--color-accent-bright);' },
+                    [member.department]
+                  ),
+                ]),
+                el('div', { className: 'roster-active-focus' }, [
+                  el('span', { className: 'ev-k' }, ['Active Assignment']),
+                  el('strong', {}, [currentFocusDef?.label || 'Not assigned']),
+                  el('span', { className: 'focus-effect-line' }, [
+                    currentFocusDef?.effectSummary || '',
+                  ]),
+                ]),
+                el('div', { className: 'roster-quick-section' }, [
+                  el('span', { className: 'ev-k' }, [`Week ${currentWeek} Quick Assign (${firstName})`]),
+                  el(
+                    'div',
+                    { className: 'roster-quick-pills' },
+                    thisWeekFocus.map((focus) => {
+                      const isSelected = member.focusArea === focus.id;
+                      return el(
+                        'button',
+                        {
+                          type: 'button',
+                          className: `roster-focus-pill ${isSelected ? 'selected' : ''}`.trim(),
+                          'aria-pressed': String(isSelected),
+                          onclick: () => {
+                            this.engine.assignTeamFocus(member.id, focus.id);
+                            this.render();
+                          },
+                        },
+                        [focus.shortLabel]
+                      );
+                    })
+                  ),
+                ]),
+                el('div', { className: 'roster-select-row' }, [
+                  el('label', { className: 'ev-k', for: selectId }, [
+                    `All Campaign Focus Areas (${allFocus.length})`,
+                  ]),
+                  el(
+                    'select',
+                    {
+                      id: selectId,
+                      className: 'roster-focus-select',
+                      'aria-label': `Focus area for ${member.name}`,
+                      onchange: (ev: Event) => {
+                        const target = ev.target as HTMLSelectElement;
+                        this.engine.assignTeamFocus(
+                          member.id,
+                          target.value as typeof member.focusArea
+                        );
+                        this.render();
+                      },
+                    },
+                    orderedFocus.map((focus) =>
+                      el(
+                        'option',
+                        {
+                          value: focus.id,
+                          selected: member.focusArea === focus.id ? 'selected' : undefined,
+                        },
+                        [`Week ${focus.week}: ${focus.label}`]
+                      )
+                    )
+                  ),
+                ]),
+              ]);
+            })
+          )
+        : el(
+            'div',
+            { className: 'policy-areas-list' },
+            team.map((member, memberIdx) => {
+              const firstName = member.name.split(' ')[0];
+              const orderedFocus = [...this.engine.getFocusAreas(member.name)].sort((a, b) => {
+                const aNow = a.week === currentWeek ? 0 : a.week > currentWeek ? 1 : 2;
+                const bNow = b.week === currentWeek ? 0 : b.week > currentWeek ? 1 : 2;
+                if (aNow !== bNow) return aNow - bNow;
+                return a.week - b.week;
+              });
+
+              return el('section', { className: 'command-card' }, [
+                el('div', { className: 'command-card-head' }, [
+                  el('div', {}, [
+                    el('span', { className: 'type-badge human' }, [
+                      isMultiTeam ? `Team Member ${memberIdx + 1} of ${team.length}` : 'Your Helper',
+                    ]),
+                    el('h2', { className: 'card-heading', style: 'margin-top: 0.35rem;' }, [
+                      `${member.name} - ${member.role}`,
+                    ]),
+                  ]),
+                  el('span', { className: 'mono', style: 'font-size: 0.76rem; color: var(--color-accent-bright);' }, [
+                    member.department,
+                  ]),
+                ]),
+                el('p', { className: 'mini-sub' }, [
+                  `Choose ${firstName}'s main focus for Week ${currentWeek}. ${firstName} will spot clues early and reduce delays in that mission:`,
+                ]),
+                el(
+                  'div',
+                  { className: 'focus-options-grid' },
+                  orderedFocus.map((focus) => {
+                    const isSelected = member.focusArea === focus.id;
+                    const isThisWeek = focus.week === currentWeek;
+                    return el(
+                      'button',
+                      {
+                        type: 'button',
+                        className: `policy-option-btn ${isSelected ? 'selected' : ''}`.trim(),
+                        'aria-pressed': String(isSelected),
+                        onclick: () => {
+                          this.engine.assignTeamFocus(member.id, focus.id);
+                          this.render();
+                        },
+                      },
+                      [
+                        el('div', { className: 'policy-option-head' }, [
+                          el('strong', {}, [focus.label]),
+                          isSelected
+                            ? el('span', { className: 'selected-tag mono' }, ['Assigned'])
+                            : el('span', { className: 'mono', style: 'font-size: 0.72rem; color: var(--color-text-muted);' }, [
+                                isThisWeek ? `Week ${focus.week} (Now)` : `Week ${focus.week}`,
+                              ]),
+                        ]),
+                        el('span', { className: 'policy-option-text' }, [focus.description]),
+                        el('span', { className: 'focus-effect-line' }, [focus.effectSummary]),
+                      ]
+                    );
+                  })
+                ),
+              ]);
             })
           ),
-        ]);
-      }),
 
       this.renderControlsShopCard(
         this.engine.getNextPlayableMissionId() === null
@@ -1858,8 +1973,8 @@ export class App {
         ? this.engine.getTeamMembersForMission(request.missionId)
         : [];
     const hasTeamFocus = matchingTeamMembers.length > 0;
-    const focusMemberNames = matchingTeamMembers.map((m) => m.name).join(' & ');
-    const focusMemberFirst = matchingTeamMembers.map((m) => m.name.split(' ')[0]).join(' & ');
+    const focusMemberNames = formatNameList(matchingTeamMembers.map((m) => m.name));
+    const focusMemberFirst = formatNameList(matchingTeamMembers.map((m) => m.name.split(' ')[0]));
     const earlyCheckNote =
       this.engine
         .getFocusAreas(matchingTeamMembers[0]?.name)
@@ -2205,13 +2320,19 @@ export class App {
                     ])
                   : null,
                 this.engine.hasControl('secrets-scanning') &&
-                (request.missionId === 6 ||
+                (request.missionId === 5 ||
+                  request.missionId === 6 ||
                   request.missionId === 7 ||
                   request.missionId === 9 ||
                   request.missionId === 10 ||
+                  request.missionId === 11 ||
                   request.missionId === 12)
                   ? el('p', { className: 'control-inline-note' }, [
-                      'Leaked Password Scanner: flagged shared, legacy, or unrotated credentials on this case that raise takeover risk if left open.',
+                      request.missionId === 11
+                        ? 'Leaked Password Scanner: flagged exposed static warehouse keys in repos or support tickets that need immediate rotation and IP allowlisting.'
+                        : request.missionId === 5
+                          ? 'Leaked Password Scanner: flagged newly added OAuth app client secrets on a legacy test app.'
+                          : 'Leaked Password Scanner: flagged shared, legacy, or unrotated credentials on this case that raise takeover risk if left open.',
                     ])
                   : null,
               ]),
@@ -2303,7 +2424,10 @@ export class App {
 
     const showGuardrails =
       this.engine.hasControl('agent-permission-guardrails') &&
-      (request.missionId === 1 || request.id === 'req-12-2' || request.id === 'req-12-5');
+      (request.missionId === 1 ||
+        request.missionId === 5 ||
+        request.id === 'req-12-2' ||
+        request.id === 'req-12-5');
     const showPimNote =
       this.engine.hasControl('pim') && (request.missionId === 14 || request.id === 'req-12-3');
 

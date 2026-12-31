@@ -56,11 +56,13 @@ export function runCampaignSimulation(
     engine.setPolicy('external-tickets', 'ticket-untrusted-verify');
     engine.setPolicy('helpdesk-resets', 'helpdesk-callback-file');
     engine.setPolicy('admin-elevation', 'admin-jit-approved');
+    engine.setPolicy('oauth-governance', 'oauth-admin-review');
     engine.setPolicy('access-reviews', 'review-clean-conflicts');
     engine.setPolicy('jml-lifecycle', 'jml-hr-linked');
     engine.setPolicy('mfa-fatigue', 'mfa-number-match');
     engine.setPolicy('passkey-rollout', 'passkey-phased-fallback');
     engine.setPolicy('supplier-access', 'supplier-timed-scoped');
+    engine.setPolicy('secret-hygiene', 'secret-managed-identity');
     engine.setPolicy('company-access-baseline', 'baseline-balanced-zero-trust');
     engine.buyControl('agent-permission-guardrails');
     const week1Focuses: FocusAreaId[] = ['agent-scopes', 'helpdesk-checks', 'ticket-triage'];

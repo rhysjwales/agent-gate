@@ -3239,6 +3239,27 @@ button:disabled:active,
 }
 
 /* Sidebar Mini Cards */
+.team-mini-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.team-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.team-mini-grid .team-mini-box {
+  padding: 0.5rem 0.6rem;
+}
+
+.mini-role {
+  font-size: 0.7rem;
+  color: var(--color-accent-bright);
+}
+
 .team-mini-box,
 .policy-mini-item {
   background: var(--color-surface-code);
@@ -3391,6 +3412,78 @@ button:disabled:active,
   .focus-options-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+
+/* 4-Person Team Roster Grid (North Quay & larger teams) */
+.team-roster-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.9rem;
+}
+
+@media (min-width: 780px) {
+  .team-roster-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.team-roster-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.roster-active-focus {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-bg);
+  border: 1px solid var(--color-accent-border);
+}
+
+.roster-quick-section,
+.roster-select-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.roster-quick-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.roster-focus-pill {
+  padding: 0.38rem 0.65rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border-radius: var(--radius-pill, 999px);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface-code);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.roster-focus-pill.selected {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--on-accent, #ffffff);
+}
+
+.roster-focus-select {
+  width: 100%;
+  max-width: 100%;
+  padding: 0.48rem 0.65rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface-code);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 0.84rem;
 }
 
 .policy-option-btn {
