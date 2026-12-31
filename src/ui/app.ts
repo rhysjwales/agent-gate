@@ -2826,7 +2826,7 @@ export class App {
             const statusText = isActive ? 'Now' : isDone ? 'Done' : 'Next';
             return el('div', { className: `inbox-item ${itemClass}`.trim() }, [
               el('div', { className: 'inbox-item-top' }, [
-                el('span', { className: 'inbox-from' }, [req?.scenarioLabel || reqIdentity?.name || id]),
+                el('span', { className: 'inbox-from' }, [req?.scenarioLabel || reqIdentity?.name || req?.from || id]),
                 el('span', { className: 'inbox-status' }, [statusText]),
               ]),
               reqIdentity?.name && reqIdentity.name !== req?.scenarioLabel
@@ -2863,9 +2863,9 @@ export class App {
               identity?.privileged
                 ? el('span', { className: 'type-badge priv' }, ['High-Access'])
                 : null,
-              el('span', { className: 'request-id' }, [request.scenarioLabel]),
+              el('span', { className: 'request-id' }, [identity ? identity.name + ' (' + request.from + ')' : request.from]),
             ]),
-            el('h2', {}, [identity ? `${identity.name} (${request.from})` : request.from]),
+            el('h2', {}, [request.scenarioLabel || identity?.name || request.from]),
           ]),
           el(
             'button',

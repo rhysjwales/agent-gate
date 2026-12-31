@@ -266,6 +266,34 @@ describe('Daily Challenge Routing, Gameplay Flow & UI', () => {
     expect(root.querySelectorAll('.decision-btn')).toHaveLength(4);
   });
 
+  it('shows the same case title in the case list and the heading for every daily request', () => {
+    for (const date of ['2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03', '2026-08-12']) {
+      const engine = new GameEngine();
+      engine.startDailyChallenge(date);
+      for (let index = 0; index < 5; index++) {
+        engine.state.currentRequestIndex = index;
+        const root = new MiniElement('div');
+        new App(engine, root as unknown as HTMLElement, createMockThemeEnv('light'));
+
+        const items = root.querySelectorAll('.inbox-item');
+        expect(items).toHaveLength(5);
+        const active = items[index];
+        expect(active.className).toContain('active');
+        const listTitle = active.querySelector('.inbox-from')!.textContent;
+        const header = root.querySelector('.request-header')!;
+        const heading = header.querySelector('h2')!.textContent;
+        const request = engine.getCurrentRequest()!;
+        const identity = engine.getIdentityById(request.from);
+
+        expect(heading, date + ' request ' + (index + 1)).toBe(listTitle);
+        expect(heading).toBe(request.scenarioLabel || identity?.name || request.from);
+        if (identity) {
+          expect(header.querySelector('.request-id')!.textContent).toBe(identity.name + ' (' + request.from + ')');
+        }
+      }
+    }
+  });
+
   it('shows Daily Challenge as a clearly secondary entry on the Hub and launches it', () => {
     const engine = new GameEngine();
     const root = new MiniElement('div');
