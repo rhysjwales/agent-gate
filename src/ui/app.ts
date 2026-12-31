@@ -27,6 +27,11 @@ import {
   getCaseFileForPlanNumber,
 } from '../data/case-files';
 import { CaseFile, DecisionGrade, Request, TokenData } from '../data/types';
+import {
+  createInitialDrillState,
+  DrillState,
+  renderDrillWorkbench,
+} from '../drill/drillUi';
 
 export class App {
   engine: GameEngine;
@@ -37,6 +42,7 @@ export class App {
   scrollEvidenceTab = false;
   showGuideDrawer = false;
   hasSeenHowItWorks = false;
+  drillState: DrillState = createInitialDrillState();
   themeController: ThemeController;
   theme: Theme;
 
@@ -993,16 +999,16 @@ export class App {
         el('article', { className: 'hub-card hub-card-practice', 'data-hub-card': 'practice' }, [
           el('div', { className: 'hub-card-head' }, [
             el('span', { className: 'hub-card-index mono' }, ['02 / Practice']),
-            el('span', { className: 'hub-card-pill mono' }, ['3 Scenarios']),
+            el('span', { className: 'hub-card-pill mono' }, ['Live: 3 Scenarios']),
           ]),
           el('h2', { className: 'hub-card-title' }, ['Practice (Identity Drill)']),
           el('p', { className: 'hub-card-desc' }, [
-            'Focused Severn Valley identity drills covering Scenarios A, B and C: tighten over-broad AI agent scopes, spot prompt injections in external tickets, and verify urgent helpdesk reset calls.',
+            'Playable Severn Valley Logistics identity drills covering Scenarios A, B and C: toggle security controls, run deterministic simulations, and inspect step-by-step timelines and plain-English fixes right now.',
           ]),
           el('ul', { className: 'hub-card-tags', 'aria-label': 'Identity drill scenarios' }, [
-            el('li', { className: 'hub-tag' }, ['Scenario A: AI Agent Scopes']),
-            el('li', { className: 'hub-tag' }, ['Scenario B: Prompt Injection Triage']),
-            el('li', { className: 'hub-tag' }, ['Scenario C: Helpdesk Reset Callback']),
+            el('li', { className: 'hub-tag' }, ['Scenario A: Poisoned ticket']),
+            el('li', { className: 'hub-tag' }, ['Scenario B: Decoy credential']),
+            el('li', { className: 'hub-tag' }, ['Scenario C: Helpdesk reset']),
           ]),
           el('div', { className: 'hub-card-actions' }, [
             el(
@@ -1099,121 +1105,23 @@ export class App {
   // =========================================================================
 
   renderPractice() {
-    const drillScenarios = [
-      {
-        code: 'Scenario A',
-        title: 'AI Agent Least-Privilege Scopes',
-        company: 'Severn Valley Logistics',
-        summary:
-          'Review a new procurement AI helper asking for wide read/write directory and mailbox scopes, inspect the access token, and trim permissions without stalling daily work.',
+    return renderDrillWorkbench(this.drillState, {
+      theme: this.theme,
+      onToggleTheme: () => this.toggleTheme(),
+      onBackToHub: () => {
+        this.resetDeskViewState();
+        this.engine.resetToTitle();
+        syncUrlQueryForScreen('title');
+        this.render();
       },
-      {
-        code: 'Scenario B',
-        title: 'Prompt Injection in Supplier Tickets',
-        company: 'Severn Valley Logistics',
-        summary:
-          'Spot hidden instructions buried inside an external supplier email, cross-check raw evidence against misled AI advice, and block unauthorised payment changes.',
+      onOpenAudit: () => {
+        this.resetDeskViewState();
+        this.engine.openAudit();
+        syncUrlQueryForScreen('audit');
+        this.render();
       },
-      {
-        code: 'Scenario C',
-        title: 'Urgent Helpdesk MFA Reset Call',
-        company: 'Severn Valley Logistics',
-        summary:
-          'Handle a high-pressure executive sign-in reset request by verifying identity through an existing company directory contact before resetting authentication factors.',
-      },
-    ];
-
-    return el('div', { className: 'screen-workbench', 'data-screen': 'practice' }, [
-      el('div', { className: 'title-topbar' }, [
-        el(
-          'button',
-          {
-            type: 'button',
-            className: 'ghost',
-            onclick: () => {
-              this.resetDeskViewState();
-              this.engine.resetToTitle();
-              syncUrlQueryForScreen('title');
-              this.render();
-            },
-          },
-          ['Back to Hub']
-        ),
-        el(
-          'button',
-          {
-            type: 'button',
-            className: 'theme-toggle',
-            'data-theme-toggle': 'long',
-            'aria-label': `Switch to ${this.theme === 'dark' ? 'light' : 'dark'} theme`,
-            onclick: () => this.toggleTheme(),
-          },
-          [this.theme === 'dark' ? 'Light Theme' : 'Dark Theme']
-        ),
-      ]),
-
-      el('div', { className: 'section-intro' }, [
-        el('span', { className: 'console-eyebrow' }, ['Practice Mode // ?mode=drill']),
-        el('h1', { className: 'page-heading' }, ['Practice (Identity Drill)']),
-        el('p', { className: 'briefing-text' }, [
-          'Focused Severn Valley Logistics identity drills covering Scenarios A, B and C. Practise core identity defence decisions one scenario at a time, 100% client-side with sample data.',
-        ]),
-      ]),
-
-      el(
-        'div',
-        { className: 'workbench-grid workbench-grid-three' },
-        drillScenarios.map((scenario) =>
-          el('article', { className: 'workbench-card' }, [
-            el('div', { className: 'hub-card-head' }, [
-              el('span', { className: 'hub-card-index mono' }, [scenario.code]),
-              el('span', { className: 'hub-card-pill mono' }, [scenario.company]),
-            ]),
-            el('h2', { className: 'workbench-card-title' }, [scenario.title]),
-            el('p', { className: 'workbench-card-desc' }, [scenario.summary]),
-          ])
-        )
-      ),
-
-      el('section', { className: 'workbench-ready-banner' }, [
-        el('div', { className: 'workbench-ready-copy' }, [
-          el('strong', {}, ['Standalone Drill Runner Ready for Scenario Port']),
-          el('p', { className: 'mini-sub' }, [
-            'This route (?mode=drill) is wired as the dedicated Practice entry view for Scenarios A, B and C. Want to play all three live Severn Valley cases right now? Launch 2-Minute Recruiter Mode below.',
-          ]),
-        ]),
-        el('div', { className: 'screen-actions' }, [
-          el(
-            'button',
-            {
-              type: 'button',
-              className: 'primary',
-              onclick: () => {
-                this.resetDeskViewState();
-                this.engine.startRecruiterMode();
-                syncUrlQueryForScreen('desk');
-                this.render();
-              },
-            },
-            ['Start 2-Minute Recruiter Mode']
-          ),
-          el(
-            'button',
-            {
-              type: 'button',
-              className: 'ghost',
-              onclick: () => {
-                this.resetDeskViewState();
-                this.engine.resetToTitle();
-                syncUrlQueryForScreen('title');
-                this.render();
-              },
-            },
-            ['Back to Hub']
-          ),
-        ]),
-      ]),
-    ]);
+      onRender: () => this.render(),
+    });
   }
 
   // =========================================================================
