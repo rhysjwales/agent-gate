@@ -56,18 +56,39 @@ import {
   DailyChallengeSet,
   getTodayUkDateString,
 } from './daily';
+import {
+  createEndlessShift,
+  ENDLESS_MISSION_ID,
+  ENDLESS_WAVE_SIZE,
+  EndlessEndReason,
+  EndlessRiskPressure,
+  EndlessShiftState,
+  generateEndlessSeed,
+  getEndlessCompanyForWave,
+  getEndlessRequestPool,
+  getEndlessRiskPressure,
+  prepareEndlessWave,
+} from './endless';
 
 export type { MetersState };
 export type { HubRouteScreen };
 export type { DailyChallengeSet };
+export type { EndlessEndReason, EndlessRiskPressure, EndlessShiftState };
 export {
   createDailyChallenge,
+  createEndlessShift,
   DAILY_CHALLENGE_REQUEST_COUNT,
+  ENDLESS_MISSION_ID,
+  ENDLESS_WAVE_SIZE,
+  generateEndlessSeed,
+  getEndlessCompanyForWave,
+  getEndlessRequestPool,
+  getEndlessRiskPressure,
   getTodayUkDateString,
   resolveInitialScreenFromSearch,
 };
 
-export type GameMode = 'campaign' | 'recruiter' | 'daily';
+export type GameMode = 'campaign' | 'recruiter' | 'daily' | 'endless';
 
 export type ScreenId =
   | 'title'
@@ -124,6 +145,8 @@ export interface BoardMeetingResult {
 export interface DecisionRecord {
   requestId: string;
   missionId: number;
+  companyId?: CompanyPackId;
+  wave?: number;
   action: ActionType;
   actionLabel: string;
   points: number;
@@ -159,6 +182,7 @@ export interface GameState {
   mode: GameMode;
   companyId: CompanyPackId;
   dailyChallenge: DailyChallengeSet | null;
+  endless: EndlessShiftState | null;
   currentWeek: number;
   currentMissionId: number | null;
   currentRequestIndex: number;
@@ -684,6 +708,7 @@ export function createInitialState(companyId: CompanyPackId = 'severn-valley-log
     mode: 'campaign',
     companyId: company.id,
     dailyChallenge: null,
+    endless: null,
     currentWeek: 1,
     currentMissionId: null,
     currentRequestIndex: 0,
@@ -751,7 +776,7 @@ export class GameEngine {
 
   applyRouteFromSearch(
     search: string,
-    options?: { dailyDateOverride?: string }
+    options?: { dailyDateOverride?: string; endlessSeedOverride?: string }
   ): HubRouteScreen {
     const target = resolveInitialScreenFromSearch(search);
     if (target === 'practice') {
@@ -760,6 +785,8 @@ export class GameEngine {
       this.openAudit();
     } else if (target === 'daily') {
       this.startDailyChallenge(options?.dailyDateOverride);
+    } else if (target === 'endless') {
+      this.startEndlessMode(options?.endlessSeedOverride);
     } else if (target === 'case-files') {
       this.state.caseFilesReturnScreen = 'title';
       this.state.selectedCaseFileId = null;
@@ -782,6 +809,26 @@ export class GameEngine {
     this.state.currentRequestIndex = 0;
     this.save();
     return daily;
+  }
+
+  startEndlessMode(seedOverride?: string): EndlessShiftState {
+    const shift = createEndlessShift(seedOverride);
+    this.state = createInitialState(shift.companyId);
+    this.state.mode = 'endless';
+    this.state.endless = shift;
+    this.state.screen = 'desk';
+    this.state.currentMissionId = shift.mission.id;
+    this.state.currentRequestIndex = 0;
+    this.save();
+    return shift;
+  }
+
+  endEndlessShift(reason: 'manual' | 'breach' = 'manual') {
+    if (this.state.mode !== 'endless' || !this.state.endless) return;
+    this.state.endless.ended = true;
+    this.state.endless.endedReason = reason;
+    this.state.screen = 'report';
+    this.save();
   }
 
   selectCompany(companyId: CompanyPackId): boolean {
@@ -975,13 +1022,17 @@ export class GameEngine {
     if (this.state.mode === 'daily') {
       return this.state.dailyChallenge?.mission;
     }
+    if (this.state.mode === 'endless') {
+      return this.state.endless?.mission;
+    }
     return this.getMission(this.state.currentMissionId);
   }
 
-  getRequestById(id: string): Request | undefined {
+  getRequestById(id: string, companyIdOverride?: CompanyPackId): Request | undefined {
     const req = findRawRequestById(id);
     if (!req) return undefined;
-    return reskinRequest(req, this.getCompany());
+    const company = companyIdOverride ? getCompanyPack(companyIdOverride) : this.getCompany();
+    return reskinRequest(req, company);
   }
 
   getCurrentRequest(): Request | undefined {
@@ -1040,6 +1091,9 @@ export class GameEngine {
       const count =
         this.state.dailyChallenge?.requestIds.length ?? DAILY_CHALLENGE_REQUEST_COUNT;
       return count * 100;
+    }
+    if (this.state.mode === 'endless') {
+      return Math.max(this.state.decisions.length, 1) * 100;
     }
     const totalRequests = this.getPlayableMissionsForCompany().reduce(
       (sum, m) => sum + m.requestIds.length,
@@ -1370,6 +1424,34 @@ export class GameEngine {
       }
     }
 
+    // 4. Endless mode rising wave risk pressure
+    if (this.state.mode === 'endless' && this.state.endless) {
+      const pressure = getEndlessRiskPressure(this.state.endless.wave);
+      if (meters.risk > 0 && pressure.multiplier > 1) {
+        const scaled = Math.round(meters.risk * pressure.multiplier);
+        const extra = Math.max(pressure.minExtraMistakeRisk, scaled - meters.risk);
+        meters.risk += extra;
+        modifierNotes.push(
+          `Wave ${pressure.wave} pressure (${pressure.label}): risk rose by +${extra} extra.`
+        );
+      } else if (option.grade !== 'best' && pressure.nonBestFloorRisk > 0) {
+        meters.risk += pressure.nonBestFloorRisk;
+        modifierNotes.push(
+          `Wave ${pressure.wave} pressure (${pressure.label}): non-best call added +${pressure.nonBestFloorRisk} risk.`
+        );
+      } else if (
+        option.grade === 'best' &&
+        meters.risk < 0 &&
+        Math.abs(meters.risk) > pressure.maxBestRiskRelief
+      ) {
+        const before = meters.risk;
+        meters.risk = -pressure.maxBestRiskRelief;
+        modifierNotes.push(
+          `Wave ${pressure.wave} pressure (${pressure.label}): high threat trimmed risk relief from ${before} to ${meters.risk}.`
+        );
+      }
+    }
+
     return { meters, modifierNotes, carryOverAffected };
   }
 
@@ -1402,6 +1484,8 @@ export class GameEngine {
     const record: DecisionRecord = {
       requestId: request.id,
       missionId: request.missionId,
+      companyId: this.state.companyId,
+      wave: this.state.endless?.wave,
       action,
       actionLabel: getOptionLabel(option),
       points,
@@ -1468,6 +1552,28 @@ export class GameEngine {
     }
 
     this.updateMeters(totalDelta);
+
+    if (this.state.mode === 'endless' && this.state.endless) {
+      if (this.state.lastDecision.grade === 'best') {
+        this.state.endless.currentStreak += 1;
+        if (this.state.endless.currentStreak > this.state.endless.bestStreak) {
+          this.state.endless.bestStreak = this.state.endless.currentStreak;
+        }
+      } else {
+        this.state.endless.currentStreak = 0;
+      }
+
+      if (this.state.meters.risk >= 100 || this.state.breachOccurred) {
+        this.endEndlessShift('breach');
+        return;
+      }
+
+      this.state.endless.requestsCleared += 1;
+      this.state.endless.wavesSurvived = Math.floor(
+        this.state.endless.requestsCleared / ENDLESS_WAVE_SIZE
+      );
+    }
+
     this.save();
   }
 
@@ -1624,9 +1730,23 @@ export class GameEngine {
     let md =
       this.state.mode === 'daily'
         ? `# Agent Gate: 2027 Cyber Defence Sim - Daily Challenge Report\n\n`
-        : `# Agent Gate: 2027 Cyber Defence Sim - End Report\n\n`;
+        : this.state.mode === 'endless'
+          ? `# Agent Gate: 2027 Cyber Defence Sim - Endless Shift Report\n\n`
+          : `# Agent Gate: 2027 Cyber Defence Sim - End Report\n\n`;
     if (this.state.mode === 'daily' && this.state.dailyChallenge) {
       md += `- **UK Date:** ${this.state.dailyChallenge.dateKey} (${this.state.dailyChallenge.displayDate})\n`;
+    }
+    if (this.state.mode === 'endless' && this.state.endless) {
+      const endless = this.state.endless;
+      md += `- **Seed:** ${endless.seed}\n`;
+      md += `- **Ended By:** ${
+        endless.endedReason === 'breach' || this.state.breachOccurred
+          ? 'Security Breach (Risk 100/100)'
+          : 'Ended by Player'
+      }\n`;
+      md += `- **Waves Survived:** ${endless.wavesSurvived}\n`;
+      md += `- **Requests Cleared:** ${endless.requestsCleared}\n`;
+      md += `- **Best Streak:** ${endless.bestStreak}\n`;
     }
     md += `- **Company:** ${company.name} (${company.levelLabel} - ${company.sector})\n`;
     md += `- **Mode:** ${
@@ -1634,10 +1754,15 @@ export class GameEngine {
         ? 'Recruiter Mode'
         : this.state.mode === 'daily'
           ? 'Daily Challenge (5 Seeded Cases)'
-          : 'Campaign (Weeks 1 to 5)'
+          : this.state.mode === 'endless'
+            ? `Endless Mode (Wave ${this.state.endless?.wave ?? 1})`
+            : 'Campaign (Weeks 1 to 5)'
     }\n`;
     md += `- **Ending:** ${ending.title} (${ending.verdictTag}) - ${ending.description}\n`;
-    md += `- **Final Score:** ${this.state.score} / ${maxScore}\n`;
+    md +=
+      this.state.mode === 'endless'
+        ? `- **Final Score:** ${this.state.score}\n`
+        : `- **Final Score:** ${this.state.score} / ${maxScore}\n`;
     md += `- **Risk:** ${meters.risk}/100 (Trusted Lead target: ${company.trustedLeadBar.risk} or less)\n`;
     md += `- **Work Delays (Friction):** ${meters.friction}/100 (Trusted Lead target: ${company.trustedLeadBar.friction} or less)\n`;
     md += `- **Board Trust:** ${meters.trust}/100 (Trusted Lead target: ${company.trustedLeadBar.trust} or more)\n`;
@@ -1701,7 +1826,7 @@ export class GameEngine {
 
     md += `## Case-by-Case Breakdown\n\n`;
     for (const d of this.state.decisions) {
-      const req = this.getRequestById(d.requestId);
+      const req = this.getRequestById(d.requestId, d.companyId);
       const policy = req ? this.getPolicyById(req.policyId) : undefined;
       const refs = req
         ? req.references
@@ -1745,6 +1870,29 @@ export class GameEngine {
       this.state.metersExplained = true;
       this.state.screen = 'desk';
     } else if (this.state.screen === 'feedback') {
+      if (this.state.mode === 'endless' && this.state.endless) {
+        if (this.state.meters.risk >= 100 || this.state.breachOccurred || this.state.endless.ended) {
+          this.endEndlessShift(this.state.breachOccurred ? 'breach' : 'manual');
+          return;
+        }
+        const mission = this.getCurrentMission();
+        if (mission && this.state.currentRequestIndex < mission.requestIds.length - 1) {
+          this.state.currentRequestIndex++;
+          this.state.screen = 'desk';
+          this.resetRequestState();
+        } else {
+          const nextWave = this.state.endless.wave + 1;
+          prepareEndlessWave(this.state.endless, nextWave);
+          this.state.companyId = this.state.endless.companyId;
+          this.state.currentMissionId = this.state.endless.mission.id;
+          this.state.currentRequestIndex = 0;
+          this.state.screen = 'desk';
+          this.resetRequestState();
+        }
+        this.save();
+        return;
+      }
+
       const mission = this.getCurrentMission();
       if (mission && this.state.currentRequestIndex < mission.requestIds.length - 1) {
         this.state.currentRequestIndex++;

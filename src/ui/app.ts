@@ -9,6 +9,7 @@ import {
   formatTokenDate,
   formatTokenSubject,
   GameEngine,
+  getEndlessRiskPressure,
   getOptionLabel,
   MetersState,
   pluralise,
@@ -596,6 +597,7 @@ export class App {
     const maxScore = this.engine.getMaxPossibleScore();
     const isCampaign = this.engine.state.mode === 'campaign';
     const isDaily = this.engine.state.mode === 'daily';
+    const isEndless = this.engine.state.mode === 'endless';
 
     return el('header', { className: 'header' }, [
       el('div', { className: 'header-inner' }, [
@@ -608,7 +610,9 @@ export class App {
                 ? company.reskin.opsTag || 'Severn Valley'
                 : isDaily
                   ? 'Daily Challenge'
-                  : 'Quick Tour',
+                  : isEndless
+                    ? 'Endless Mode'
+                    : 'Quick Tour',
             ]),
           ]),
           el('div', { className: 'header-controls' }, [
@@ -621,7 +625,9 @@ export class App {
               : null,
             el('div', { className: 'score-pill', 'aria-live': 'polite' }, [
               el('span', { className: 'score-pill-label' }, ['Score']),
-              el('span', {}, [`${this.engine.state.score}/${maxScore}`]),
+              el('span', {}, [
+                isEndless ? `${this.engine.state.score}` : `${this.engine.state.score}/${maxScore}`,
+              ]),
             ]),
             el(
               'button',
@@ -905,7 +911,116 @@ export class App {
     );
   }
 
+  renderEndlessHud() {
+    const endless = this.engine.state.endless;
+    const mission = this.engine.getCurrentMission();
+    if (!endless || !mission) return el('div');
+
+    const company = this.engine.getCompany();
+    const pressure = getEndlessRiskPressure(endless.wave);
+    const totalReqs = mission.requestIds.length;
+    const currentIdx = this.engine.state.currentRequestIndex;
+    const isReasonDone =
+      this.engine.state.screen === 'feedback' && Boolean(this.engine.state.lastDecision?.reasonPicked);
+
+    return el(
+      'nav',
+      {
+        className: 'progress-strip endless-hud',
+        'data-endless-hud': 'true',
+        'aria-label': 'Endless shift status',
+      },
+      [
+        el('div', { className: 'endless-hud-top' }, [
+          el('div', { className: 'endless-hud-wave-group' }, [
+            el('span', { className: 'mission-node active endless-wave-node' }, [
+              el('span', { className: 'mission-node-day' }, [`Wave ${endless.wave}`]),
+              el('span', { className: 'mission-node-short' }, [
+                `${company.name} | Risk ${pressure.label}`,
+              ]),
+              el('span', { className: 'mission-node-compact' }, [
+                `${company.reskin.opsTag || company.name}`,
+              ]),
+            ]),
+            el(
+              'span',
+              {
+                className: 'endless-seed-pill mono',
+                'data-endless-seed': endless.seed,
+              },
+              [`Seed: ${endless.seed}`]
+            ),
+          ]),
+          el('div', { className: 'endless-hud-actions' }, [
+            el('div', { className: 'request-progress' }, [
+              el('span', {}, [`Case ${Math.min(currentIdx + 1, totalReqs)} of ${totalReqs}`]),
+              el(
+                'div',
+                { className: 'request-pips', 'aria-hidden': 'true' },
+                mission.requestIds.map((_, idx) => {
+                  const isDone = idx < currentIdx || (idx === currentIdx && isReasonDone);
+                  const isActive = idx === currentIdx && !isDone;
+                  const pipClass = isActive ? 'active' : isDone ? 'done' : '';
+                  return el('span', { className: `request-pip ${pipClass}`.trim() });
+                })
+              ),
+            ]),
+            el(
+              'button',
+              {
+                type: 'button',
+                className: 'ghost btn-compact endless-end-btn',
+                'data-endless-end-shift': 'true',
+                onclick: () => {
+                  this.resetDeskViewState();
+                  this.engine.endEndlessShift('manual');
+                  syncUrlQueryForScreen('report', 'endless');
+                  this.render();
+                },
+              },
+              ['End Shift']
+            ),
+          ]),
+        ]),
+        el(
+          'div',
+          { className: 'endless-hud-stats', role: 'group', 'aria-label': 'Shift counters' },
+          [
+            el('div', { className: 'endless-stat-chip', 'data-endless-stat': 'wave' }, [
+              el('span', { className: 'endless-stat-label' }, ['Wave']),
+              el('strong', { className: 'endless-stat-value mono' }, [`${endless.wave}`]),
+            ]),
+            el('div', { className: 'endless-stat-chip', 'data-endless-stat': 'cleared' }, [
+              el('span', { className: 'endless-stat-label' }, ['Cleared']),
+              el('strong', { className: 'endless-stat-value mono' }, [
+                `${endless.requestsCleared}`,
+              ]),
+            ]),
+            el('div', { className: 'endless-stat-chip', 'data-endless-stat': 'streak' }, [
+              el('span', { className: 'endless-stat-label' }, ['Streak']),
+              el('strong', { className: 'endless-stat-value mono' }, [
+                `${endless.currentStreak}`,
+              ]),
+            ]),
+            el('div', { className: 'endless-stat-chip', 'data-endless-stat': 'best-streak' }, [
+              el('span', { className: 'endless-stat-label' }, ['Best Streak']),
+              el('strong', { className: 'endless-stat-value mono' }, [`${endless.bestStreak}`]),
+            ]),
+            el('div', { className: 'endless-stat-chip', 'data-endless-stat': 'score' }, [
+              el('span', { className: 'endless-stat-label' }, ['Score']),
+              el('strong', { className: 'endless-stat-value mono' }, [`${this.engine.state.score}`]),
+            ]),
+          ]
+        ),
+      ]
+    );
+  }
+
   renderMissionProgress() {
+    if (this.engine.state.mode === 'endless') {
+      return this.renderEndlessHud();
+    }
+
     const mission = this.engine.getCurrentMission();
     if (!mission) return el('div');
 
@@ -1222,43 +1337,83 @@ export class App {
         ]),
       ]),
 
-      el(
-        'section',
-        {
-          className: 'hub-daily-strip',
-          'data-hub-daily': 'true',
-          'aria-label': 'Daily Challenge',
-        },
-        [
-          el('div', { className: 'hub-daily-copy' }, [
-            el('div', { className: 'hub-daily-meta' }, [
-              el('span', { className: 'hub-daily-kicker mono' }, ['Optional Daily Set']),
-              el('span', { className: 'hub-daily-date mono' }, [dailyPreview.dateKey]),
+      el('div', { className: 'hub-secondary-strips' }, [
+        el(
+          'section',
+          {
+            className: 'hub-daily-strip',
+            'data-hub-daily': 'true',
+            'aria-label': 'Daily Challenge',
+          },
+          [
+            el('div', { className: 'hub-daily-copy' }, [
+              el('div', { className: 'hub-daily-meta' }, [
+                el('span', { className: 'hub-daily-kicker mono' }, ['Optional Daily Set']),
+                el('span', { className: 'hub-daily-date mono' }, [dailyPreview.dateKey]),
+              ]),
+              el('h2', { className: 'hub-daily-title' }, ['Daily Challenge']),
+              el('p', { className: 'hub-daily-desc' }, [
+                `Five seeded cases for ${dailyPreview.displayDate} at ${dailyCompany.name}. Same set for everyone today, scored out of 500.`,
+              ]),
             ]),
-            el('h2', { className: 'hub-daily-title' }, ['Daily Challenge']),
-            el('p', { className: 'hub-daily-desc' }, [
-              `Five seeded cases for ${dailyPreview.displayDate} at ${dailyCompany.name}. Same set for everyone today, scored out of 500.`,
-            ]),
-          ]),
-          el('div', { className: 'hub-daily-action' }, [
-            el(
-              'button',
-              {
-                type: 'button',
-                className: 'hub-secondary-btn hub-daily-btn',
-                'data-hub-daily-start': 'true',
-                onclick: () => {
-                  this.resetDeskViewState();
-                  this.engine.startDailyChallenge();
-                  syncUrlQueryForScreen('desk', 'daily');
-                  this.render();
+            el('div', { className: 'hub-daily-action' }, [
+              el(
+                'button',
+                {
+                  type: 'button',
+                  className: 'hub-secondary-btn hub-daily-btn',
+                  'data-hub-daily-start': 'true',
+                  onclick: () => {
+                    this.resetDeskViewState();
+                    this.engine.startDailyChallenge();
+                    syncUrlQueryForScreen('desk', 'daily');
+                    this.render();
+                  },
                 },
-              },
-              ['Start Daily Challenge']
-            ),
-          ]),
-        ]
-      ),
+                ['Start Daily Challenge']
+              ),
+            ]),
+          ]
+        ),
+
+        el(
+          'section',
+          {
+            className: 'hub-daily-strip hub-endless-strip',
+            'data-hub-endless': 'true',
+            'aria-label': 'Endless Mode',
+          },
+          [
+            el('div', { className: 'hub-daily-copy' }, [
+              el('div', { className: 'hub-daily-meta' }, [
+                el('span', { className: 'hub-daily-kicker mono' }, ['Optional Continuous Shift']),
+                el('span', { className: 'hub-daily-date mono' }, ['Waves of 3']),
+              ]),
+              el('h2', { className: 'hub-daily-title' }, ['Endless Mode']),
+              el('p', { className: 'hub-daily-desc' }, [
+                'Escalating waves across all four UK companies with rising risk pressure. Keep your streak of best calls going until you end the shift or risk hits 100.',
+              ]),
+            ]),
+            el('div', { className: 'hub-daily-action' }, [
+              el(
+                'button',
+                {
+                  type: 'button',
+                  className: 'hub-secondary-btn hub-daily-btn',
+                  'data-hub-endless-start': 'true',
+                  onclick: () => {
+                    this.resetDeskViewState();
+                    this.engine.startEndlessMode();
+                    syncUrlQueryForScreen('desk', 'endless');
+                    this.render();
+                  },
+                },
+                ['Start Endless Mode']
+              ),
+            ]),
+          ]
+        ),
+      ]),
     ]);
   }
 
@@ -2376,14 +2531,16 @@ export class App {
     const request = this.engine.getCurrentRequest();
     if (!request) return el('div', {}, ['No active case']);
 
-    if (this.lastDeskRequestId !== request.id) {
-      this.lastDeskRequestId = request.id;
+    const deskKey = `${this.engine.state.decisions.length}:${request.id}`;
+    if (this.lastDeskRequestId !== deskKey) {
+      this.lastDeskRequestId = deskKey;
       this.activeEvidenceTab = null;
       this.selectedScope = null;
     }
 
     const mission = this.engine.getCurrentMission()!;
     const identity = this.engine.getIdentityById(request.from);
+    const isEndless = this.engine.state.mode === 'endless';
     const completedIds = new Set(this.engine.state.decisions.map((d) => d.requestId));
     const evidenceChecked = this.engine.hasCheckedEvidence();
     const matchingCarryOver = this.engine.getMatchingCarryOverFlags(request);
@@ -2414,7 +2571,7 @@ export class App {
     return el('div', { className: 'desk-layout' }, [
       el('aside', { className: 'inbox-panel', 'aria-label': 'Case queue' }, [
         el('div', { className: 'panel-heading' }, [
-          el('span', {}, ['Cases']),
+          el('span', {}, [isEndless ? `Wave ${this.engine.state.endless?.wave ?? 1}` : 'Cases']),
           el('span', {}, [`${this.engine.state.currentRequestIndex + 1}/${mission.requestIds.length}`]),
         ]),
         el(
@@ -2424,7 +2581,9 @@ export class App {
             const req = this.engine.getRequestById(id);
             const reqIdentity = req ? this.engine.getIdentityById(req.from) : undefined;
             const isActive = index === this.engine.state.currentRequestIndex;
-            const isDone = completedIds.has(id);
+            const isDone = isEndless
+              ? index < this.engine.state.currentRequestIndex
+              : completedIds.has(id);
             const itemClass = isActive ? 'active' : isDone ? 'done' : '';
             const statusText = isActive ? 'Now' : isDone ? 'Done' : 'Next';
             return el('div', { className: `inbox-item ${itemClass}`.trim() }, [
@@ -3243,7 +3402,13 @@ export class App {
             this.engine.state.currentRequestIndex >=
               this.engine.getCurrentMission()!.requestIds.length - 1
               ? 'View Daily Report'
-              : 'Continue',
+              : this.engine.state.mode === 'endless' &&
+                  this.engine.state.endless &&
+                  this.engine.getCurrentMission() &&
+                  this.engine.state.currentRequestIndex >=
+                    this.engine.getCurrentMission()!.requestIds.length - 1
+                ? `Start Wave ${this.engine.state.endless.wave + 1}`
+                : 'Continue',
           ]
         ),
         showBreachAlert && this.engine.state.mode === 'campaign'
@@ -3561,6 +3726,9 @@ export class App {
   renderReport() {
     if (this.engine.state.mode === 'daily') {
       return this.renderDailyReport();
+    }
+    if (this.engine.state.mode === 'endless') {
+      return this.renderEndlessReport();
     }
 
     const company = this.engine.getCompany();
@@ -4009,6 +4177,222 @@ export class App {
     ]);
   }
 
+  renderEndlessReport() {
+    const endless = this.engine.state.endless;
+    const company = this.engine.getCompany();
+    const meters: MetersState = this.engine.state.meters;
+    const stats = this.engine.getReportStats();
+    const decisions = this.engine.state.decisions;
+    const isBreach =
+      endless?.endedReason === 'breach' ||
+      this.engine.state.breachOccurred ||
+      meters.risk >= 100;
+    const seed = endless?.seed || '';
+    const wavesSurvived = endless?.wavesSurvived ?? 0;
+    const requestsCleared = endless?.requestsCleared ?? 0;
+    const bestStreak = endless?.bestStreak ?? 0;
+    const waveReached = endless?.wave ?? 1;
+
+    const tone = isBreach
+      ? 'breach'
+      : wavesSurvived >= 3
+        ? 'good'
+        : requestsCleared > 0
+          ? 'mixed'
+          : 'warn';
+    const crestEnding: EndingId = isBreach
+      ? 'breach'
+      : wavesSurvived >= 3
+        ? 'trusted-lead'
+        : 'holding-the-line';
+
+    const breachReqId = this.engine.state.breachRequestId;
+    const breachDecision = breachReqId
+      ? [...decisions].reverse().find((d) => d.requestId === breachReqId)
+      : undefined;
+    const breachCompany = breachDecision?.companyId
+      ? getCompanyPack(breachDecision.companyId)
+      : company;
+    const breachReq = breachReqId
+      ? this.engine.getRequestById(breachReqId, breachCompany.id)
+      : undefined;
+
+    return el('div', { className: 'screen-report', 'data-screen': 'endless-report' }, [
+      el('div', { className: 'title-topbar' }, [
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'ghost',
+            onclick: () => {
+              this.resetDeskViewState();
+              this.engine.resetToTitle();
+              syncUrlQueryForScreen('title');
+              this.render();
+            },
+          },
+          ['Back to Hub']
+        ),
+        el(
+          'span',
+          {
+            className: 'mono daily-report-date-tag',
+            'data-endless-report-seed': seed,
+          },
+          [`Seed: ${seed}`]
+        ),
+      ]),
+
+      el('section', { className: `debrief-hero ending-${crestEnding} tone-${tone}` }, [
+        el('div', { className: 'debrief-main' }, [
+          this.renderEndingCrestSvg(crestEnding),
+          el('div', { className: 'debrief-ending' }, [
+            el('span', { className: `verdict-stamp tone-${tone}` }, [
+              isBreach ? 'Security Breach // Risk 100/100' : `Shift Ended // Wave ${waveReached}`,
+            ]),
+            el('h1', { className: 'debrief-title' }, ['Endless Shift Report']),
+            el('p', { className: 'mono daily-report-meta' }, [
+              `Seed ${seed} | Reached Wave ${waveReached} (${company.name}) | ${
+                isBreach ? 'Ended by Breach' : 'Ended by Player'
+              }`,
+            ]),
+            el('p', { className: 'briefing-text' }, [
+              isBreach
+                ? `Risk hit 100/100 during Wave ${waveReached} at ${company.name}, ending the shift automatically.`
+                : `You ended your continuous shift at ${company.name} after clearing ${pluralise(requestsCleared, 'request')} across ${pluralise(wavesSurvived, 'completed wave')}.`,
+            ]),
+            isBreach && breachReq
+              ? el('p', { className: 'breach-trigger-note mono' }, [
+                  formatBreachEventText(breachReq, breachCompany),
+                ])
+              : null,
+          ]),
+        ]),
+        el('div', { className: `debrief-score-box tone-${tone}` }, [
+          el('div', { className: 'debrief-score-label' }, ['Shift Score']),
+          el('div', { className: 'debrief-score-num' }, [`${this.engine.state.score}`]),
+          el('div', { className: 'debrief-score-max' }, [
+            `${pluralise(requestsCleared, 'request')} cleared`,
+          ]),
+        ]),
+      ]),
+
+      el(
+        'section',
+        { className: 'kpi-grid endless-kpi-grid', 'aria-label': 'Endless shift summary stats' },
+        [
+          el('div', { className: 'kpi-card', 'data-endless-report-stat': 'waves-survived' }, [
+            el('span', { className: 'kpi-label' }, ['Waves Survived']),
+            el('span', { className: 'kpi-value' }, [`${wavesSurvived}`]),
+            el('span', { className: 'kpi-sub' }, [
+              `Reached Wave ${waveReached} (${company.reskin.opsTag || company.name})`,
+            ]),
+          ]),
+          el('div', { className: 'kpi-card', 'data-endless-report-stat': 'requests-cleared' }, [
+            el('span', { className: 'kpi-label' }, ['Requests Cleared']),
+            el('span', { className: 'kpi-value' }, [`${requestsCleared}`]),
+            el('span', { className: 'kpi-sub' }, [
+              stats.totalDecisions > 0
+                ? `Clues checked on ${stats.checkedEvCount} of ${stats.totalDecisions} cases`
+                : 'No requests completed before ending shift',
+            ]),
+          ]),
+          el('div', { className: 'kpi-card', 'data-endless-report-stat': 'best-streak' }, [
+            el('span', { className: 'kpi-label' }, ['Best Streak']),
+            el('span', { className: 'kpi-value' }, [`${bestStreak}`]),
+            el('span', { className: 'kpi-sub' }, ['Longest run of best calls in a row']),
+          ]),
+          el('div', { className: 'kpi-card', 'data-endless-report-stat': 'score' }, [
+            el('span', { className: 'kpi-label' }, ['Score']),
+            el('span', { className: 'kpi-value' }, [`${this.engine.state.score}`]),
+            el('span', { className: 'kpi-sub' }, [
+              `Misled Sentry caught: ${stats.sentryCaughtCount}/${stats.unreliableTotal}`,
+            ]),
+          ]),
+        ]
+      ),
+
+      el('section', { className: 'report-section' }, [
+        el('h2', {}, ['Final Meters']),
+        el('div', { className: 'meters-bar' }, [
+          this.renderMeter('Risk', meters.risk, meters.risk, 0, 'risk'),
+          this.renderMeter('Delays', meters.friction, meters.friction, 0, 'friction'),
+          this.renderMeter('Trust', meters.trust, meters.trust, 0, 'trust'),
+        ]),
+      ]),
+
+      decisions.length > 0
+        ? el('section', { className: 'report-section' }, [
+            el('h2', {}, ['Shift Request Log']),
+            el(
+              'div',
+              { className: 'breakdown-list' },
+              decisions.map((d, idx) => {
+                const dCompany = d.companyId ? getCompanyPack(d.companyId) : company;
+                const req = this.engine.getRequestById(d.requestId, dCompany.id);
+                const waveTag = d.wave ? `Wave ${d.wave}` : 'Shift';
+                return el('div', { className: 'breakdown-item' }, [
+                  el('div', { className: 'breakdown-top' }, [
+                    el('strong', { className: 'mono' }, [
+                      `#${idx + 1} (${waveTag}, ${dCompany.reskin.opsTag || dCompany.name}): ${formatReadableRequestLabel(req, d.requestId, dCompany)}`,
+                    ]),
+                    el('span', { className: `grade-badge grade-${d.grade}` }, [d.grade]),
+                  ]),
+                  el('div', { className: 'breakdown-meta' }, [
+                    el('span', {}, [`Choice: ${d.actionLabel}`]),
+                    el('span', {}, [`Reason: ${d.reasonCorrect ? 'Right' : 'Missed'}`]),
+                    el('span', {}, [`Clues: ${d.evidenceChecked ? 'Checked' : 'Skipped'}`]),
+                    el('span', {}, [`Points: ${d.points}/100`]),
+                  ]),
+                ]);
+              })
+            ),
+          ])
+        : null,
+
+      el('div', { className: 'screen-actions' }, [
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'primary',
+            'data-endless-play-again': 'true',
+            onclick: () => {
+              this.resetDeskViewState();
+              this.engine.startEndlessMode();
+              syncUrlQueryForScreen('desk', 'endless');
+              this.render();
+            },
+          },
+          ['Play Another Shift']
+        ),
+        el(
+          'button',
+          {
+            type: 'button',
+            'data-endless-back-hub': 'true',
+            onclick: () => {
+              this.resetDeskViewState();
+              this.engine.resetToTitle();
+              syncUrlQueryForScreen('title');
+              this.render();
+            },
+          },
+          ['Back to Hub']
+        ),
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'ghost',
+            onclick: () => this.downloadReport(),
+          },
+          ['Download Report']
+        ),
+      ]),
+    ]);
+  }
+
   renderBreach() {
     const company = this.engine.getCompany();
     const last = this.engine.state.lastDecision;
@@ -4390,7 +4774,13 @@ export class App {
     a.href = url;
     const dailyDate =
       this.engine.state.mode === 'daily' ? this.engine.state.dailyChallenge?.dateKey : undefined;
-    a.download = dailyDate ? `agent-gate-daily-${dailyDate}.md` : 'agent-gate-report.md';
+    const endlessSeed =
+      this.engine.state.mode === 'endless' ? this.engine.state.endless?.seed : undefined;
+    a.download = dailyDate
+      ? `agent-gate-daily-${dailyDate}.md`
+      : endlessSeed
+        ? `agent-gate-endless-${endlessSeed.toLowerCase()}.md`
+        : 'agent-gate-report.md';
     a.click();
     URL.revokeObjectURL(url);
   }

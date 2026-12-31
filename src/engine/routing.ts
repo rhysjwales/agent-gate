@@ -1,12 +1,13 @@
 import type { GameMode, ScreenId } from './state';
 
-export type HubRouteScreen = 'title' | 'practice' | 'audit' | 'case-files' | 'daily';
+export type HubRouteScreen = 'title' | 'practice' | 'audit' | 'case-files' | 'daily' | 'endless';
 
 /**
  * Resolves the initial screen from a URL query string (read-only, zero network/storage).
  * Supports:
  * - ?mode=drill     -> 'practice'
  * - ?mode=daily     -> 'daily'
+ * - ?mode=endless   -> 'endless'
  * - ?tab=audit      -> 'audit'
  * - ?tab=case-files -> 'case-files'
  * Defaults to 'title' (Hub).
@@ -32,15 +33,22 @@ export function resolveInitialScreenFromSearch(search: string): HubRouteScreen {
 
   if (mode === 'drill') return 'practice';
   if (mode === 'daily') return 'daily';
+  if (mode === 'endless') return 'endless';
   if (tab === 'audit') return 'audit';
   if (tab === 'case-files') return 'case-files';
 
   return 'title';
 }
 
-export function buildSearchForScreen(screen: ScreenId | 'daily', mode?: GameMode): string {
+export function buildSearchForScreen(
+  screen: ScreenId | 'daily' | 'endless',
+  mode?: GameMode
+): string {
   if (screen === 'daily') {
     return '?mode=daily';
+  }
+  if (screen === 'endless') {
+    return '?mode=endless';
   }
   if (
     mode === 'daily' &&
@@ -51,6 +59,16 @@ export function buildSearchForScreen(screen: ScreenId | 'daily', mode?: GameMode
       screen === 'breach')
   ) {
     return '?mode=daily';
+  }
+  if (
+    mode === 'endless' &&
+    (screen === 'desk' ||
+      screen === 'feedback' ||
+      screen === 'summary' ||
+      screen === 'report' ||
+      screen === 'breach')
+  ) {
+    return '?mode=endless';
   }
   switch (screen) {
     case 'practice':
@@ -64,7 +82,10 @@ export function buildSearchForScreen(screen: ScreenId | 'daily', mode?: GameMode
   }
 }
 
-export function syncUrlQueryForScreen(screen: ScreenId | 'daily', mode?: GameMode): void {
+export function syncUrlQueryForScreen(
+  screen: ScreenId | 'daily' | 'endless',
+  mode?: GameMode
+): void {
   if (
     typeof window === 'undefined' ||
     !window.history ||
