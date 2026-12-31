@@ -49,11 +49,17 @@ import {
   reskinText,
 } from './reskin';
 
+import { HubRouteScreen, resolveInitialScreenFromSearch } from './routing';
+
 export type { MetersState };
+export type { HubRouteScreen };
+export { resolveInitialScreenFromSearch };
 
 export type ScreenId =
   | 'title'
   | 'companies'
+  | 'practice'
+  | 'audit'
   | 'command-centre'
   | 'policy-board'
   | 'team-controls'
@@ -715,6 +721,34 @@ export class GameEngine {
   openCompanySelect() {
     this.state.screen = 'companies';
     this.save();
+  }
+
+  openPractice() {
+    this.state.screen = 'practice';
+    this.save();
+  }
+
+  openAudit() {
+    this.state.screen = 'audit';
+    this.save();
+  }
+
+  applyRouteFromSearch(search: string): HubRouteScreen {
+    const target = resolveInitialScreenFromSearch(search);
+    if (target === 'practice') {
+      this.openPractice();
+    } else if (target === 'audit') {
+      this.openAudit();
+    } else if (target === 'case-files') {
+      this.state.caseFilesReturnScreen = 'title';
+      this.state.selectedCaseFileId = null;
+      this.state.screen = 'case-files';
+      this.save();
+    } else {
+      this.state.screen = 'title';
+      this.save();
+    }
+    return target;
   }
 
   selectCompany(companyId: CompanyPackId): boolean {

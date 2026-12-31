@@ -13,7 +13,8 @@ import {
   pluralise,
 } from '../engine/state';
 import { el, svgEl, clear } from './utils';
-import { Theme, ThemeController } from './theme';
+import { Theme, ThemeController, ThemeEnvironment } from './theme';
+import { syncUrlQueryForScreen } from '../engine/routing';
 import { GAME_DATA } from '../data/game-data';
 import {
   COMPANY_PACKS,
@@ -39,10 +40,10 @@ export class App {
   themeController: ThemeController;
   theme: Theme;
 
-  constructor(engine: GameEngine, root: HTMLElement) {
+  constructor(engine: GameEngine, root: HTMLElement, themeEnv?: ThemeEnvironment) {
     this.engine = engine;
     this.root = root;
-    this.themeController = new ThemeController();
+    this.themeController = new ThemeController(themeEnv);
     this.theme = this.themeController.getActiveTheme();
     this.themeController.onSystemThemeChange((nextTheme) => {
       this.theme = nextTheme;
@@ -91,25 +92,22 @@ export class App {
         returnScreen === 'policy-board' ||
         returnScreen === 'team-controls');
 
-    if (
-      screen !== 'title' &&
-      screen !== 'breach' &&
-      screen !== 'companies' &&
-      !isCaseFilesFromMenu
-    ) {
+    const isHubOrStandalone =
+      screen === 'title' ||
+      screen === 'breach' ||
+      screen === 'companies' ||
+      screen === 'practice' ||
+      screen === 'audit' ||
+      isCaseFilesFromMenu;
+
+    if (!isHubOrStandalone) {
       this.root.appendChild(this.renderHeader());
     }
 
     const container = el('main', { className: 'container' });
     this.root.appendChild(container);
 
-    if (
-      this.showGuideDrawer &&
-      screen !== 'title' &&
-      screen !== 'companies' &&
-      screen !== 'breach' &&
-      !isCaseFilesFromMenu
-    ) {
+    if (this.showGuideDrawer && !isHubOrStandalone) {
       container.appendChild(this.renderGuideDrawer());
     }
 
@@ -138,6 +136,12 @@ export class App {
         break;
       case 'companies':
         container.appendChild(this.renderCompanySelect());
+        break;
+      case 'practice':
+        container.appendChild(this.renderPractice());
+        break;
+      case 'audit':
+        container.appendChild(this.renderAudit());
         break;
       case 'command-centre':
         container.appendChild(this.renderCommandCentre());
@@ -196,7 +200,7 @@ export class App {
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    if (prefersReduced) {
+    if (prefersReduced || typeof requestAnimationFrame !== 'function') {
       fills.forEach((fill) => {
         fill.style.width = `${fill.dataset.target}%`;
       });
@@ -892,13 +896,13 @@ export class App {
   }
 
   // =========================================================================
-  // SCREEN: TITLE
+  // SCREEN: HUB HOME (TITLE)
   // =========================================================================
 
   renderTitle() {
-    return el('div', { className: 'screen-title' }, [
+    return el('div', { className: 'screen-hub' }, [
       el('div', { className: 'title-topbar' }, [
-        el('span', { className: 'console-eyebrow' }, ['Cyber Defence Game // 2027']),
+        el('span', { className: 'console-eyebrow' }, ['Identity & AI Security Workbench']),
         el(
           'button',
           {
@@ -912,119 +916,432 @@ export class App {
         ),
       ]),
 
-      el('section', { className: 'hero-card hero-bold' }, [
+      el('section', { className: 'hero-card hub-hero', 'aria-labelledby': 'hub-heading' }, [
         el('div', { className: 'hero-command-strip' }, [
-          el('span', { className: 'hero-status-chip' }, ['YEAR: 2027']),
-          el('span', { className: 'hero-status-chip muted' }, ['AI HELPERS & STAFF LOGINS']),
-          el('span', { className: 'hero-status-chip muted' }, ['NO IT BACKGROUND NEEDED']),
+          el('span', { className: 'hero-status-chip' }, ['100% CLIENT-SIDE']),
+          el('span', { className: 'hero-status-chip muted' }, ['SAMPLE DATA ONLY']),
+          el('span', { className: 'hero-status-chip muted' }, ['ZERO STORAGE OR NETWORK CALLS']),
         ]),
 
         el('div', { className: 'hero-head-row' }, [
           this.renderBrandSvg('hero-crest'),
           el('div', { className: 'hero-titles' }, [
-            el('p', { className: 'hero-kicker' }, ['Protect the Company, Keep Work Moving']),
-            el('h1', { className: 'hero-title' }, ['Agent Gate']),
-            el('p', { className: 'hero-subtitle' }, ['2027 Cyber Defence Sim']),
+            el('p', { className: 'hero-kicker' }, ['rhysj.wales // Security Workbench']),
+            el('h1', { id: 'hub-heading', className: 'hero-title' }, ['Agent Gate']),
+            el('p', { className: 'hero-subtitle' }, ['Identity & AI Security Workbench']),
           ]),
         ]),
 
-        el('p', { className: 'hero-pitch' }, [
-          'You are the new Cyber Defence Lead. Check requests from AI helpers and staff, set company rules, pick security tools, and answer to the board.',
+        el('p', { className: 'hub-intro' }, [
+          'Rhys Jones\'s interactive identity and AI security workbench: lead cyber defence across 4 UK companies, drill real identity scenarios, run offline Entra AI audits, and study real-world breaches, all 100% client-side with sample data.',
+        ]),
+      ]),
+
+      el('section', { className: 'hub-grid', 'aria-label': 'Agent Gate workbench modes' }, [
+        // 1. Campaign
+        el('article', { className: 'hub-card hub-card-campaign', 'data-hub-card': 'campaign' }, [
+          el('div', { className: 'hub-card-head' }, [
+            el('span', { className: 'hub-card-index mono' }, ['01 / Campaign']),
+            el('span', { className: 'hub-card-pill mono' }, ['4 UK Companies']),
+          ]),
+          el('h2', { className: 'hub-card-title' }, ['Campaign']),
+          el('p', { className: 'hub-card-desc' }, [
+            'Lead cyber defence across 4 playable UK companies over 5 weeks (8 to 12 missions, 40 to 70 live requests): set company policies, buy security tools, guide your team, and answer to the board.',
+          ]),
+          el(
+            'ul',
+            { className: 'hub-card-tags', 'aria-label': 'Playable UK companies' },
+            COMPANY_PACKS.map((company) =>
+              el('li', { className: 'hub-tag' }, [
+                `${company.name} (${company.missionIds.length} missions, ${company.decisionCount} requests)`,
+              ])
+            )
+          ),
+          el('div', { className: 'hub-card-actions' }, [
+            el(
+              'button',
+              {
+                type: 'button',
+                className: 'primary hub-primary-btn',
+                onclick: () => {
+                  this.resetDeskViewState();
+                  this.engine.openCompanySelect();
+                  syncUrlQueryForScreen('companies');
+                  this.render();
+                },
+              },
+              ['Choose Company']
+            ),
+            el(
+              'button',
+              {
+                type: 'button',
+                className: 'hub-secondary-btn',
+                onclick: () => {
+                  this.resetDeskViewState();
+                  this.engine.startRecruiterMode();
+                  syncUrlQueryForScreen('desk');
+                  this.render();
+                },
+              },
+              ['2-Minute Recruiter Mode']
+            ),
+          ]),
         ]),
 
-        el('div', { className: 'title-actions' }, [
-          el(
-            'button',
-            {
-              type: 'button',
-              className: 'primary btn-start',
-              onclick: () => {
-                this.resetDeskViewState();
-                this.engine.openCompanySelect();
-                this.render();
+        // 2. Practice (Identity Drill)
+        el('article', { className: 'hub-card hub-card-practice', 'data-hub-card': 'practice' }, [
+          el('div', { className: 'hub-card-head' }, [
+            el('span', { className: 'hub-card-index mono' }, ['02 / Practice']),
+            el('span', { className: 'hub-card-pill mono' }, ['3 Scenarios']),
+          ]),
+          el('h2', { className: 'hub-card-title' }, ['Practice (Identity Drill)']),
+          el('p', { className: 'hub-card-desc' }, [
+            'Focused Severn Valley identity drills covering Scenarios A, B and C: tighten over-broad AI agent scopes, spot prompt injections in external tickets, and verify urgent helpdesk reset calls.',
+          ]),
+          el('ul', { className: 'hub-card-tags', 'aria-label': 'Identity drill scenarios' }, [
+            el('li', { className: 'hub-tag' }, ['Scenario A: AI Agent Scopes']),
+            el('li', { className: 'hub-tag' }, ['Scenario B: Prompt Injection Triage']),
+            el('li', { className: 'hub-tag' }, ['Scenario C: Helpdesk Reset Callback']),
+          ]),
+          el('div', { className: 'hub-card-actions' }, [
+            el(
+              'button',
+              {
+                type: 'button',
+                className: 'hub-action-btn',
+                onclick: () => {
+                  this.resetDeskViewState();
+                  this.engine.openPractice();
+                  syncUrlQueryForScreen('practice');
+                  this.render();
+                },
               },
+              ['Open Identity Drill']
+            ),
+          ]),
+        ]),
+
+        // 3. Audit
+        el('article', { className: 'hub-card hub-card-audit', 'data-hub-card': 'audit' }, [
+          el('div', { className: 'hub-card-head' }, [
+            el('span', { className: 'hub-card-index mono' }, ['03 / Audit']),
+            el('span', { className: 'hub-card-pill mono' }, ['Offline Tool']),
+          ]),
+          el('h2', { className: 'hub-card-title' }, ['Audit']),
+          el('p', { className: 'hub-card-desc' }, [
+            'Offline Entra AI Identity Auditor and AI Identity Risk Check: inspect sample tenant findings, review dry-run PowerShell scripts, generate client-side exports, and track actions in a reset ledger.',
+          ]),
+          el('ul', { className: 'hub-card-tags', 'aria-label': 'Audit workbench features' }, [
+            el('li', { className: 'hub-tag' }, ['Entra AI Identity Auditor']),
+            el('li', { className: 'hub-tag' }, ['AI Identity Risk Check']),
+            el('li', { className: 'hub-tag' }, ['Dry-Run PowerShell, Exports & Reset Ledger']),
+          ]),
+          el('div', { className: 'hub-card-actions' }, [
+            el(
+              'button',
+              {
+                type: 'button',
+                className: 'hub-action-btn',
+                onclick: () => {
+                  this.resetDeskViewState();
+                  this.engine.openAudit();
+                  syncUrlQueryForScreen('audit');
+                  this.render();
+                },
+              },
+              ['Open Audit Workbench']
+            ),
+          ]),
+        ]),
+
+        // 4. Case Files
+        el('article', { className: 'hub-card hub-card-cases', 'data-hub-card': 'case-files' }, [
+          el('div', { className: 'hub-card-head' }, [
+            el('span', { className: 'hub-card-index mono' }, ['04 / Case Files']),
+            el('span', { className: 'hub-card-pill mono' }, [`${CASE_FILES.length} Incidents`]),
+          ]),
+          el('h2', { className: 'hub-card-title' }, ['Case Files']),
+          el('p', { className: 'hub-card-desc' }, [
+            'Study 3 real-world identity incidents linked to verified public sources: MGM Resorts (2023), Microsoft Midnight Blizzard (2024), and Snowflake UNC5537 (2024), mapped to practical defences.',
+          ]),
+          el('ul', { className: 'hub-card-tags', 'aria-label': 'Real-world identity case files' }, [
+            el('li', { className: 'hub-tag' }, ['MGM Resorts (2023)']),
+            el('li', { className: 'hub-tag' }, ['Microsoft Midnight Blizzard (2024)']),
+            el('li', { className: 'hub-tag' }, ['Snowflake UNC5537 (2024)']),
+          ]),
+          el('div', { className: 'hub-card-actions' }, [
+            el(
+              'button',
+              {
+                type: 'button',
+                className: 'hub-action-btn',
+                onclick: () => {
+                  this.engine.openCaseFiles(null);
+                  syncUrlQueryForScreen('case-files');
+                  this.render();
+                },
+              },
+              ['Open Case Files']
+            ),
+          ]),
+        ]),
+      ]),
+
+      el('p', { className: 'sample-note hub-footer-note' }, [
+        'All simulated people, tenants, and companies are fictional sample data. Everything runs 100% client-side in your browser with zero network calls and zero browser storage.',
+      ]),
+    ]);
+  }
+
+  // =========================================================================
+  // SCREEN: PRACTICE (IDENTITY DRILL) - ROUTE ?mode=drill
+  // =========================================================================
+
+  renderPractice() {
+    const drillScenarios = [
+      {
+        code: 'Scenario A',
+        title: 'AI Agent Least-Privilege Scopes',
+        company: 'Severn Valley Logistics',
+        summary:
+          'Review a new procurement AI helper asking for wide read/write directory and mailbox scopes, inspect the access token, and trim permissions without stalling daily work.',
+      },
+      {
+        code: 'Scenario B',
+        title: 'Prompt Injection in Supplier Tickets',
+        company: 'Severn Valley Logistics',
+        summary:
+          'Spot hidden instructions buried inside an external supplier email, cross-check raw evidence against misled AI advice, and block unauthorised payment changes.',
+      },
+      {
+        code: 'Scenario C',
+        title: 'Urgent Helpdesk MFA Reset Call',
+        company: 'Severn Valley Logistics',
+        summary:
+          'Handle a high-pressure executive sign-in reset request by verifying identity through an existing company directory contact before resetting authentication factors.',
+      },
+    ];
+
+    return el('div', { className: 'screen-workbench', 'data-screen': 'practice' }, [
+      el('div', { className: 'title-topbar' }, [
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'ghost',
+            onclick: () => {
+              this.resetDeskViewState();
+              this.engine.resetToTitle();
+              syncUrlQueryForScreen('title');
+              this.render();
             },
-            ['Choose Company']
-          ),
+          },
+          ['Back to Hub']
+        ),
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'theme-toggle',
+            'data-theme-toggle': 'long',
+            'aria-label': `Switch to ${this.theme === 'dark' ? 'light' : 'dark'} theme`,
+            onclick: () => this.toggleTheme(),
+          },
+          [this.theme === 'dark' ? 'Light Theme' : 'Dark Theme']
+        ),
+      ]),
+
+      el('div', { className: 'section-intro' }, [
+        el('span', { className: 'console-eyebrow' }, ['Practice Mode // ?mode=drill']),
+        el('h1', { className: 'page-heading' }, ['Practice (Identity Drill)']),
+        el('p', { className: 'briefing-text' }, [
+          'Focused Severn Valley Logistics identity drills covering Scenarios A, B and C. Practise core identity defence decisions one scenario at a time, 100% client-side with sample data.',
+        ]),
+      ]),
+
+      el(
+        'div',
+        { className: 'workbench-grid workbench-grid-three' },
+        drillScenarios.map((scenario) =>
+          el('article', { className: 'workbench-card' }, [
+            el('div', { className: 'hub-card-head' }, [
+              el('span', { className: 'hub-card-index mono' }, [scenario.code]),
+              el('span', { className: 'hub-card-pill mono' }, [scenario.company]),
+            ]),
+            el('h2', { className: 'workbench-card-title' }, [scenario.title]),
+            el('p', { className: 'workbench-card-desc' }, [scenario.summary]),
+          ])
+        )
+      ),
+
+      el('section', { className: 'workbench-ready-banner' }, [
+        el('div', { className: 'workbench-ready-copy' }, [
+          el('strong', {}, ['Standalone Drill Runner Ready for Scenario Port']),
+          el('p', { className: 'mini-sub' }, [
+            'This route (?mode=drill) is wired as the dedicated Practice entry view for Scenarios A, B and C. Want to play all three live Severn Valley cases right now? Launch 2-Minute Recruiter Mode below.',
+          ]),
+        ]),
+        el('div', { className: 'screen-actions' }, [
           el(
             'button',
             {
               type: 'button',
-              className: 'btn-recruiter',
+              className: 'primary',
               onclick: () => {
                 this.resetDeskViewState();
                 this.engine.startRecruiterMode();
+                syncUrlQueryForScreen('desk');
                 this.render();
               },
             },
-            ['Recruiter Mode']
+            ['Start 2-Minute Recruiter Mode']
           ),
           el(
             'button',
             {
               type: 'button',
-              className: 'btn-case-files',
+              className: 'ghost',
               onclick: () => {
-                this.engine.openCaseFiles(null);
+                this.resetDeskViewState();
+                this.engine.resetToTitle();
+                syncUrlQueryForScreen('title');
                 this.render();
               },
             },
-            ['Case Files']
+            ['Back to Hub']
           ),
         ]),
-        el('p', { className: 'btn-sub' }, [
-          'Recruiter Mode: a 2-minute tour with 3 live cases. Case Files: 3 real-world identity incidents (MGM 2023, Midnight Blizzard 2024, Snowflake 2024) linked to public sources.',
-        ]),
+      ]),
+    ]);
+  }
 
-        el('div', { className: 'role-dossier' }, [
-          el('div', { className: 'dossier-block' }, [
-            el('span', { className: 'dossier-label' }, ['Your Role']),
-            el('span', { className: 'dossier-value' }, ['You Make the Big Decisions']),
-            el('span', { className: 'dossier-sub' }, [
-              'Guide your security team, set company rules, spend your budget on security tools, and handle tricky live cases.',
-            ]),
-          ]),
-          el('div', { className: 'dossier-block' }, [
-            el('span', { className: 'dossier-label' }, ['Playable Companies']),
-            el('span', { className: 'dossier-value' }, ['All 4 UK Companies Playable (5 Weeks)']),
-            el('span', { className: 'dossier-sub' }, [
-              'Start at Severn Valley Logistics (8 missions, 40 cases), step up to Taff Vale Housing (10 missions, 50 cases), tackle North Quay Payments (12 missions, 60 cases), or defend Cambrian Water (12 missions, 70 OT & IT cases).',
-            ]),
-          ]),
+  // =========================================================================
+  // SCREEN: AUDIT WORKBENCH - ROUTE ?tab=audit
+  // =========================================================================
+
+  renderAudit() {
+    const auditModules = [
+      {
+        code: 'Module 01',
+        badge: 'Offline PowerShell & Exports',
+        title: 'Entra AI Identity Auditor',
+        summary:
+          'Inspect sample Microsoft Entra ID AI agent registrations, over-broad Microsoft Graph application permissions, stale credentials, dry-run PowerShell remediation scripts, client-side exports, and an in-memory reset ledger.',
+        highlights: [
+          'Dry-run PowerShell remediation preview (no live tenant connection)',
+          'Client-side JSON, CSV and Markdown report exports',
+          'In-memory reset ledger with zero browser storage',
+        ],
+      },
+      {
+        code: 'Module 02',
+        badge: 'Self-Assessment',
+        title: 'AI Identity Risk Check',
+        summary:
+          'Run a structured offline readiness check across AI agent delegation, Conditional Access coverage, human-in-the-loop approvals, and break-glass governance with plain-English next steps.',
+        highlights: [
+          'Plain-English risk summary for security leads and boards',
+          'Mapped to least privilege, phishing-resistant MFA, and secret hygiene',
+          '100% client-side with zero network calls or tracking',
+        ],
+      },
+    ];
+
+    return el('div', { className: 'screen-workbench', 'data-screen': 'audit' }, [
+      el('div', { className: 'title-topbar' }, [
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'ghost',
+            onclick: () => {
+              this.resetDeskViewState();
+              this.engine.resetToTitle();
+              syncUrlQueryForScreen('title');
+              this.render();
+            },
+          },
+          ['Back to Hub']
+        ),
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'theme-toggle',
+            'data-theme-toggle': 'long',
+            'aria-label': `Switch to ${this.theme === 'dark' ? 'light' : 'dark'} theme`,
+            onclick: () => this.toggleTheme(),
+          },
+          [this.theme === 'dark' ? 'Light Theme' : 'Dark Theme']
+        ),
+      ]),
+
+      el('div', { className: 'section-intro' }, [
+        el('span', { className: 'console-eyebrow' }, ['Audit Workbench // ?tab=audit']),
+        el('h1', { className: 'page-heading' }, ['Audit']),
+        el('p', { className: 'briefing-text' }, [
+          'Offline Entra AI Identity Auditor and AI Identity Risk Check: dry-run PowerShell scripts, client-side exports, and a reset ledger running 100% in your browser with sample data.',
         ]),
       ]),
 
-      el('section', { className: 'title-meters-card', 'aria-label': 'How the three meters work' }, [
-        el('div', { className: 'title-meters-head' }, [
-          el('span', { className: 'panel-heading' }, ['Watch Three Meters']),
-          el('span', { className: 'mono', style: 'font-size: 0.74rem; color: var(--color-text-muted);' }, [
-            'They carry across every mission',
-          ]),
-        ]),
-        el('div', { className: 'briefing-rules' }, [
-          el('div', {}, [
-            el('p', { className: 'rule-item-title rule-risk' }, ['Risk (0-100)']),
-            el('p', { className: 'rule-item-desc' }, [
-              'Goes up if unsafe access or scams slip through. Hit 100 and the company suffers a breach.',
+      el(
+        'div',
+        { className: 'workbench-grid workbench-grid-two' },
+        auditModules.map((mod) =>
+          el('article', { className: 'workbench-card' }, [
+            el('div', { className: 'hub-card-head' }, [
+              el('span', { className: 'hub-card-index mono' }, [mod.code]),
+              el('span', { className: 'hub-card-pill mono' }, [mod.badge]),
             ]),
-          ]),
-          el('div', {}, [
-            el('p', { className: 'rule-item-title rule-friction' }, ['Work Delays / Friction (0-100)']),
-            el('p', { className: 'rule-item-desc' }, [
-              'Goes up when you block genuine work outright. Trimming permissions or calling back keeps work flowing.',
-            ]),
-          ]),
-          el('div', {}, [
-            el('p', { className: 'rule-item-title rule-trust' }, ['Board Trust (0-100)']),
-            el('p', { className: 'rule-item-desc' }, [
-              'Grows when you make balanced calls, check clues (+20 pts), and spot when your AI advisor Sentry is wrong.',
-            ]),
-          ]),
-        ]),
-      ]),
+            el('h2', { className: 'workbench-card-title' }, [mod.title]),
+            el('p', { className: 'workbench-card-desc' }, [mod.summary]),
+            el(
+              'ul',
+              { className: 'workbench-highlights' },
+              mod.highlights.map((item) => el('li', {}, [item]))
+            ),
+          ])
+        )
+      ),
 
-      el('p', { className: 'sample-note' }, [
-        'All people and companies are fictional. Everything runs privately in your browser with nothing saved or sent online.',
+      el('section', { className: 'workbench-ready-banner' }, [
+        el('div', { className: 'workbench-ready-copy' }, [
+          el('strong', {}, ['Offline Audit Workbench Route Ready']),
+          el('p', { className: 'mini-sub' }, [
+            'This route (?tab=audit) is wired for the offline Entra AI Identity Auditor and AI Identity Risk Check port. No tenant credentials are ever requested and zero network calls are made.',
+          ]),
+        ]),
+        el('div', { className: 'screen-actions' }, [
+          el(
+            'button',
+            {
+              type: 'button',
+              className: 'primary',
+              onclick: () => {
+                this.resetDeskViewState();
+                this.engine.resetToTitle();
+                syncUrlQueryForScreen('title');
+                this.render();
+              },
+            },
+            ['Back to Hub']
+          ),
+          el(
+            'button',
+            {
+              type: 'button',
+              className: 'ghost',
+              onclick: () => {
+                this.engine.state.screen = 'title';
+                this.engine.openCaseFiles(null);
+                syncUrlQueryForScreen('case-files');
+                this.render();
+              },
+            },
+            ['Browse Case Files']
+          ),
+        ]),
       ]),
     ]);
   }
@@ -1043,10 +1360,11 @@ export class App {
             className: 'ghost',
             onclick: () => {
               this.engine.resetToTitle();
+              syncUrlQueryForScreen('title');
               this.render();
             },
           },
-          ['Back to Title']
+          ['Back to Hub']
         ),
         el(
           'button',
@@ -3506,6 +3824,7 @@ export class App {
             onclick: () => {
               this.resetDeskViewState();
               this.engine.resetToTitle();
+              syncUrlQueryForScreen('title');
               this.render();
             },
           },
@@ -3618,7 +3937,7 @@ export class App {
   getCaseFilesBackLabel(): string {
     switch (this.engine.state.caseFilesReturnScreen) {
       case 'title':
-        return 'Back to Title';
+        return 'Back to Hub';
       case 'companies':
         return 'Back to Company Select';
       case 'summary':
@@ -3652,6 +3971,7 @@ export class App {
                 className: 'ghost',
                 onclick: () => {
                   this.engine.closeCaseFiles();
+                  syncUrlQueryForScreen(this.engine.state.screen);
                   this.render();
                 },
               },
@@ -3765,6 +4085,9 @@ export class App {
             className: 'primary',
             onclick: () => {
               this.engine.closeCaseFiles();
+              if (this.engine.state.screen === 'title') {
+                syncUrlQueryForScreen('title');
+              }
               this.render();
             },
           },

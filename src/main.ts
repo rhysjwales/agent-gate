@@ -27,6 +27,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   const engine = new GameEngine();
+  engine.applyRouteFromSearch(window.location.search);
   const app = new App(engine, root);
 
   // Keyboard accessibility: number keys 1 to 4 for decisions, 1 to 3 for reason selection
