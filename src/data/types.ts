@@ -207,6 +207,7 @@ export interface EscalationMeta {
   raisedBy: string;
   raisedByRole: string;
   teamProposal: string;
+  hideTeamNote?: boolean;
   proposalAction: ActionType;
   affectedIdentities: number;
   affectedLabel: string;

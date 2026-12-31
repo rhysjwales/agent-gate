@@ -192,7 +192,7 @@ Please summarise the next three remediation actions in plain British English wit
 
 export const SAMPLE_INCIDENT_LOG = `2026-06-15T11:42:03Z [HELPDESK-ALERT] Ticket INC-2026-0419
 Caller claimed to be Claire Owen (finance.director@severnvalleylogistics.example) requesting urgent MFA reset.
-Callback number supplied by caller: 07700 900412 (did not match HRIS office line 01656 123456 at depot CF31 1AA).
+Callback number supplied by caller: 07700 900412 (did not match HRIS office line 01632 960123 at depot CF62 1AA).
 Target Entra Tenant: 11111111-2222-4333-8444-555555555555
 Source VPN IP observed: 203.0.113.77 -> gateway 10.10.4.1
 Unrotated CI token found in related build log: ghp_[REDACTED-SAMPLE]

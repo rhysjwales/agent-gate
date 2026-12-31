@@ -912,7 +912,7 @@ export const WEEK3_5_REQUESTS: Request[] = [
       },
     ],
     policyId: 'pol-passkey-rollout',
-    explanation: 'Phishing-proof sign-in is not just for personal smartphones. Lanyard tap/USB hardware keys work seamlessly on shared warehouse tablets and often log staff in faster than passwords.',
+    explanation: 'Phishing-proof sign-in is not just for personal smartphones. Lanyard tap/USB hardware keys work smoothly on shared warehouse tablets and often log staff in faster than passwords.',
     references: ['iso-5-17', 'nist-800-207'],
   },
   {

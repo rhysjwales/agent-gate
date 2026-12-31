@@ -174,7 +174,7 @@ export const DEBRIEF_NOTES: readonly string[] = [
 ];
 
 export const AUDITOR_LINK = {
-  label: 'Entra AI Identity Auditor in the Audit Workbench',
+  label: 'Entra AI Identity Auditor in Audit Tools',
   href: '?tab=audit',
 } as const;
 

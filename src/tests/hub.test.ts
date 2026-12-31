@@ -171,7 +171,7 @@ describe('Agent Gate Hub Home Screen & Workbench Navigation', () => {
 
     const fullText = root.textContent;
     expect(fullText).toContain('Agent Gate');
-    expect(fullText).toContain('100% client-side with sample data');
+    expect(fullText).toContain('Sample data only. Runs in your browser, nothing is saved or sent.');
 
     // 1. Campaign card with all 4 UK companies and Recruiter Mode
     const campaignCard = root.querySelector('[data-hub-card="campaign"]');
@@ -199,7 +199,7 @@ describe('Agent Gate Hub Home Screen & Workbench Navigation', () => {
     expect(auditCard!.textContent).toContain('AI Identity Risk Check');
     expect(auditCard!.textContent).toContain('dry-run PowerShell');
     expect(auditCard!.textContent).toContain('reset ledger');
-    expect(auditCard!.textContent).toContain('Open Audit Workbench');
+    expect(auditCard!.textContent).toContain('Open Audit Tools');
 
     // 4. Case Files card
     const caseFilesCard = root.querySelector('[data-hub-card="case-files"]');
@@ -230,8 +230,8 @@ describe('Agent Gate Hub Home Screen & Workbench Navigation', () => {
     findButton('Back to Hub')!.click();
     expect(engine.state.screen).toBe('title');
 
-    // Open Audit Workbench and return to Hub
-    findButton('Open Audit Workbench')!.click();
+    // Open Audit Tools and return to Hub
+    findButton('Open Audit Tools')!.click();
     expect(engine.state.screen).toBe('audit');
     expect(root.textContent).toContain('Entra AI Identity Auditor');
     expect(root.textContent).toContain('AI Identity Risk Check');
@@ -251,6 +251,97 @@ describe('Agent Gate Hub Home Screen & Workbench Navigation', () => {
     findButton('2-Minute Recruiter Mode')!.click();
     expect(engine.state.screen).toBe('desk');
     expect(engine.state.mode).toBe('recruiter');
+  });
+
+  it('shows "built by Rhys Jones" once on the hub and removes duplicate hero badges and footer repetition', () => {
+    const engine = new GameEngine();
+    const root = new MiniElement('div');
+    new App(engine, root as unknown as HTMLElement, createMockThemeEnv('light'));
+
+    const fullText = root.textContent;
+    const creditMatches = fullText.match(/built by Rhys Jones/g) ?? [];
+    expect(creditMatches).toHaveLength(1);
+
+    // Duplicate hero badges, duplicate eyebrow, and repeated footer note are gone
+    expect(root.querySelector('.hero-command-strip')).toBeNull();
+    expect(root.querySelector('.hero-status-chip')).toBeNull();
+    expect(root.querySelector('.console-eyebrow')).toBeNull();
+    expect(root.querySelector('.hub-footer-note')).toBeNull();
+
+    const privacyMatches =
+      fullText.match(/Sample data only\. Runs in your browser, nothing is saved or sent\./g) ?? [];
+    expect(privacyMatches).toHaveLength(1);
+
+    // No banned AI-sounding phrases on the Hub
+    expect(fullText.toLowerCase()).not.toMatch(
+      /\b(workbench|showcase|seamless|leverage|delve|robust)\b/
+    );
+  });
+
+  it('starts Recruiter Mode with the Access Pass collapsed, choices before evidence, and duplicates removed', () => {
+    const engine = new GameEngine();
+    const root = new MiniElement('div');
+    new App(engine, root as unknown as HTMLElement, createMockThemeEnv('light'));
+
+    const recruiterBtn = root
+      .querySelectorAll('button')
+      .find((b) => b.textContent.trim() === '2-Minute Recruiter Mode');
+    recruiterBtn!.click();
+
+    expect(engine.state.screen).toBe('desk');
+    expect(engine.getCurrentRequest()?.id).toBe('req-1-1');
+
+    // Access Pass / Details panel starts collapsed
+    const evidenceSection = root.querySelector('.evidence-section');
+    expect(evidenceSection).not.toBeNull();
+    expect(evidenceSection!.getAttribute('data-evidence-open')).toBe('false');
+    expect(root.querySelector('.evidence-content')).toBeNull();
+
+    // Choices appear directly before the evidence section inside the request card
+    const requestCard = root.querySelector('.request-card')!;
+    const cardChildren = requestCard.children.filter(
+      (c): c is MiniElement => c instanceof MiniElement
+    );
+    const decisionIdx = cardChildren.findIndex((c) => c.className.includes('decision-section'));
+    const evidenceIdx = cardChildren.findIndex((c) => c.className.includes('evidence-section'));
+    expect(decisionIdx).toBeGreaterThan(-1);
+    expect(evidenceIdx).toBeGreaterThan(decisionIdx);
+    expect(root.querySelectorAll('.decision-btn')).toHaveLength(4);
+
+    // Repeated identity name dropped from summary, and duplicate Sam's note hidden on req-1-1
+    const summaryCard = root.querySelector('.plain-summary-card')!;
+    expect(summaryCard.textContent).not.toContain('Buying AI Helper (bp-procure-002)');
+    expect(summaryCard.textContent).toContain('Requested by the Buying team and sent up by Sam Patel.');
+    expect(root.querySelector('.escalation-proposal-box')).toBeNull();
+
+    // Opening Details shows no duplicate "Open Access Pass" button
+    const detailsTab = root.querySelector('[data-evidence-tab="details"]');
+    expect(detailsTab).not.toBeNull();
+    detailsTab!.click();
+    expect(root.querySelector('[data-evidence-panel="details"]')).not.toBeNull();
+    const openAccessPassDuplicate = root
+      .querySelectorAll('button')
+      .find((b) => b.textContent.trim() === 'Open Access Pass');
+    expect(openAccessPassDuplicate).toBeUndefined();
+
+    // Clicking "Check Access Pass" opens the Access Pass panel and marks evidence checked
+    const checkAccessBtn = root.querySelector('[data-check-access-pass="header"]');
+    expect(checkAccessBtn).not.toBeNull();
+    checkAccessBtn!.click();
+    expect(root.querySelector('[data-evidence-panel="token"]')).not.toBeNull();
+    expect(engine.hasCheckedEvidence()).toBe(true);
+
+    // Advance to Case 2 (req-2-1): panel resets to collapsed and Sam's note is shown because it adds new facts
+    engine.makeDecision('narrow');
+    engine.pickReason(1);
+    engine.next();
+    // Re-render via Continue-equivalent flow
+    const app2 = new App(engine, root as unknown as HTMLElement, createMockThemeEnv('light'));
+    expect(app2.activeEvidenceTab).toBeNull();
+    expect(engine.getCurrentRequest()?.id).toBe('req-2-1');
+    expect(root.querySelector('.evidence-content')).toBeNull();
+    expect(root.querySelector('.escalation-proposal-box')).not.toBeNull();
+    expect(root.querySelector('.escalation-proposal-box')!.textContent).toContain('Sentry is confident');
   });
 
   it('boots directly into Practice, Audit, or Case Files when routed via query parameters', () => {

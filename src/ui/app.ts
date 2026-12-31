@@ -41,7 +41,8 @@ import {
 export class App {
   engine: GameEngine;
   root: HTMLElement;
-  activeEvidenceTab: string = 'details';
+  activeEvidenceTab: string | null = null;
+  lastDeskRequestId: string | null = null;
   selectedScope: string | null = null;
   scrollScopeDetail = false;
   scrollEvidenceTab = false;
@@ -87,8 +88,83 @@ export class App {
   }
 
   resetDeskViewState() {
-    this.activeEvidenceTab = 'details';
+    this.activeEvidenceTab = null;
     this.selectedScope = null;
+    this.lastDeskRequestId = null;
+  }
+
+  openAccessPass() {
+    this.activeEvidenceTab = 'token';
+    this.engine.checkEvidence('token');
+    this.scrollEvidenceTab = true;
+    this.render();
+  }
+
+  getDeskWhoSummary(request: Request, identityName?: string): { label: string; text: string } {
+    const raw = request.plainSummary.who.trim();
+    const escapedFrom = request.from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const idPrefixRe = new RegExp(`^[^,]*\\(${escapedFrom}\\)\\s*,\\s*`);
+    let trimmed = raw;
+    let stripped = false;
+
+    if (idPrefixRe.test(trimmed)) {
+      trimmed = trimmed.replace(idPrefixRe, '');
+      stripped = true;
+    } else if (identityName) {
+      const escapedName = identityName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const namePrefixRe = new RegExp(`^${escapedName}\\s*,\\s*`, 'i');
+      if (namePrefixRe.test(trimmed)) {
+        trimmed = trimmed.replace(namePrefixRe, '');
+        stripped = true;
+      }
+    }
+
+    if (!stripped) {
+      return { label: 'Who is asking', text: raw };
+    }
+
+    trimmed = trimmed
+      .replace(/^whose\s+/i, '')
+      .replace(/^who\s+/i, '')
+      .replace(/\band whose\b/i, 'and');
+
+    const text = trimmed ? trimmed.charAt(0).toUpperCase() + trimmed.slice(1) : raw;
+    const label = /^(requested|raised|sent)\s+by\b/i.test(text) ? 'Sent by' : 'Context';
+    return { label, text };
+  }
+
+  shouldShowTeamNote(request: Request): boolean {
+    if (request.escalation.hideTeamNote) return false;
+    const note = request.escalation.teamProposal?.trim();
+    if (!note) return false;
+    const summary = `${request.plainSummary.who} ${request.plainSummary.wants} ${request.plainSummary.risk}`.toLowerCase();
+    const stopWords = new Set([
+      'about',
+      'asks',
+      'because',
+      'flagged',
+      'from',
+      'have',
+      'into',
+      'notes',
+      'says',
+      'should',
+      'suggests',
+      'that',
+      'their',
+      'they',
+      'this',
+      'wants',
+      'whether',
+      'with',
+    ]);
+    const noteTokens = (note.toLowerCase().match(/[a-z0-9]{4,}/g) || []).filter(
+      (w) => !stopWords.has(w)
+    );
+    if (noteTokens.length === 0) return false;
+    const summaryTokens = new Set(summary.match(/[a-z0-9]{4,}/g) || []);
+    const newWords = noteTokens.filter((w) => !summaryTokens.has(w));
+    return newWords.length >= 3;
   }
 
   render() {
@@ -194,12 +270,16 @@ export class App {
     if (this.scrollEvidenceTab) {
       this.scrollEvidenceTab = false;
       const tabs = this.root.querySelector('.evidence-tabs');
-      tabs?.scrollIntoView({ block: 'start', behavior: 'auto' });
+      if (tabs && typeof tabs.scrollIntoView === 'function') {
+        tabs.scrollIntoView({ block: 'start', behavior: 'auto' });
+      }
     }
     if (this.scrollScopeDetail) {
       this.scrollScopeDetail = false;
       const card = this.root.querySelector('.scope-detail-card');
-      if (card) card.scrollIntoView({ block: 'center', behavior: 'auto' });
+      if (card && typeof card.scrollIntoView === 'function') {
+        card.scrollIntoView({ block: 'center', behavior: 'auto' });
+      }
     }
   }
 
@@ -865,7 +945,10 @@ export class App {
 
     return el(
       'nav',
-      { className: 'progress-strip', 'aria-label': 'Mission progress' },
+      {
+        className: `progress-strip ${isSingleRow ? 'single-mode' : ''}`.trim(),
+        'aria-label': 'Mission progress',
+      },
       [
         el(
           'div',
@@ -913,60 +996,55 @@ export class App {
 
   renderTitle() {
     return el('div', { className: 'screen-hub' }, [
-      el('div', { className: 'title-topbar' }, [
-        el('span', { className: 'console-eyebrow' }, ['Identity & AI Security Workbench']),
-        el(
-          'button',
-          {
-            type: 'button',
-            className: 'theme-toggle',
-            'data-theme-toggle': 'long',
-            'aria-label': `Switch to ${this.theme === 'dark' ? 'light' : 'dark'} theme`,
-            onclick: () => this.toggleTheme(),
-          },
-          [this.theme === 'dark' ? 'Light Theme' : 'Dark Theme']
-        ),
-      ]),
-
       el('section', { className: 'hero-card hub-hero', 'aria-labelledby': 'hub-heading' }, [
-        el('div', { className: 'hero-command-strip' }, [
-          el('span', { className: 'hero-status-chip' }, ['100% CLIENT-SIDE']),
-          el('span', { className: 'hero-status-chip muted' }, ['SAMPLE DATA ONLY']),
-          el('span', { className: 'hero-status-chip muted' }, ['ZERO STORAGE OR NETWORK CALLS']),
-        ]),
-
-        el('div', { className: 'hero-head-row' }, [
-          this.renderBrandSvg('hero-crest'),
-          el('div', { className: 'hero-titles' }, [
-            el('p', { className: 'hero-kicker' }, ['rhysj.wales // Security Workbench']),
-            el('h1', { id: 'hub-heading', className: 'hero-title' }, ['Agent Gate']),
-            el('p', { className: 'hero-subtitle' }, ['Identity & AI Security Workbench']),
+        el('div', { className: 'hub-hero-top' }, [
+          el('div', { className: 'hero-head-row' }, [
+            this.renderBrandSvg('hero-crest'),
+            el('div', { className: 'hero-titles' }, [
+              el('h1', { id: 'hub-heading', className: 'hero-title' }, ['Agent Gate']),
+              el('p', { className: 'hero-tagline' }, [
+                'A browser cyber defence game, built by Rhys Jones.',
+              ]),
+            ]),
           ]),
+          el(
+            'button',
+            {
+              type: 'button',
+              className: 'theme-toggle hub-theme-toggle',
+              'data-theme-toggle': 'short',
+              'aria-label': `Switch to ${this.theme === 'dark' ? 'light' : 'dark'} theme`,
+              onclick: () => this.toggleTheme(),
+            },
+            [this.theme === 'dark' ? 'Light' : 'Dark']
+          ),
         ]),
 
         el('p', { className: 'hub-intro' }, [
-          'Rhys Jones\'s interactive identity and AI security workbench: lead cyber defence across 4 UK companies, drill real identity scenarios, run offline Entra AI audits, and study real-world breaches, all 100% client-side with sample data.',
+          'You are the Cyber Defence Lead across four fictional UK companies, deciding who and what gets access, with Practice, Audit and Case Files on this page too.',
+        ]),
+
+        el('p', { className: 'hub-privacy-note' }, [
+          'Sample data only. Runs in your browser, nothing is saved or sent.',
         ]),
       ]),
 
-      el('section', { className: 'hub-grid', 'aria-label': 'Agent Gate workbench modes' }, [
+      el('section', { className: 'hub-grid', 'aria-label': 'Agent Gate modes' }, [
         // 1. Campaign
         el('article', { className: 'hub-card hub-card-campaign', 'data-hub-card': 'campaign' }, [
           el('div', { className: 'hub-card-head' }, [
             el('span', { className: 'hub-card-index mono' }, ['01 / Campaign']),
-            el('span', { className: 'hub-card-pill mono' }, ['4 UK Companies']),
+            el('span', { className: 'hub-card-pill mono' }, ['5-Week Game']),
           ]),
           el('h2', { className: 'hub-card-title' }, ['Campaign']),
           el('p', { className: 'hub-card-desc' }, [
-            'Lead cyber defence across 4 playable UK companies over 5 weeks (8 to 12 missions, 40 to 70 live requests): set company policies, buy security tools, guide your team, and answer to the board.',
+            'Set company rules, buy security tools, guide your team and face weekly board reviews across 8 to 12 missions.',
           ]),
           el(
             'ul',
             { className: 'hub-card-tags', 'aria-label': 'Playable UK companies' },
             COMPANY_PACKS.map((company) =>
-              el('li', { className: 'hub-tag' }, [
-                `${company.name} (${company.missionIds.length} missions, ${company.decisionCount} requests)`,
-              ])
+              el('li', { className: 'hub-tag' }, [company.name])
             )
           ),
           el('div', { className: 'hub-card-actions' }, [
@@ -1009,7 +1087,7 @@ export class App {
           ]),
           el('h2', { className: 'hub-card-title' }, ['Practice (Identity Drill)']),
           el('p', { className: 'hub-card-desc' }, [
-            'Playable Severn Valley Logistics identity drills covering Scenarios A, B and C: toggle security controls, run deterministic simulations, and inspect step-by-step timelines and plain-English fixes right now.',
+            'Toggle security controls on Severn Valley Scenarios A, B and C, run deterministic simulations and inspect plain-English fixes.',
           ]),
           el('ul', { className: 'hub-card-tags', 'aria-label': 'Identity drill scenarios' }, [
             el('li', { className: 'hub-tag' }, ['Scenario A: Poisoned ticket']),
@@ -1038,13 +1116,13 @@ export class App {
         el('article', { className: 'hub-card hub-card-audit', 'data-hub-card': 'audit' }, [
           el('div', { className: 'hub-card-head' }, [
             el('span', { className: 'hub-card-index mono' }, ['03 / Audit']),
-            el('span', { className: 'hub-card-pill mono' }, ['Live: 3 Offline Tools']),
+            el('span', { className: 'hub-card-pill mono' }, ['3 Offline Tools']),
           ]),
           el('h2', { className: 'hub-card-title' }, ['Audit']),
           el('p', { className: 'hub-card-desc' }, [
-            'Full offline Audit Workbench combining Entra AI Identity Auditor and AI Identity Risk Check: inspect Severn Valley demo findings, run Entra Risk Checks, sanitise UK PII, export JSON/CSV/Markdown reports, preview dry-run PowerShell scripts, and log checks in an in-memory reset ledger.',
+            'Run Entra AI Identity Auditor and AI Identity Risk Check, redact UK PII, preview dry-run PowerShell and track checks in the reset ledger.',
           ]),
-          el('ul', { className: 'hub-card-tags', 'aria-label': 'Audit workbench features' }, [
+          el('ul', { className: 'hub-card-tags', 'aria-label': 'Audit tool features' }, [
             el('li', { className: 'hub-tag' }, ['Entra AI Identity Auditor & Exports']),
             el('li', { className: 'hub-tag' }, ['AI Identity Risk Check & UK PII Sanitiser']),
             el('li', { className: 'hub-tag' }, ['Dry-Run PowerShell & Helpdesk Reset Ledger']),
@@ -1062,7 +1140,7 @@ export class App {
                   this.render();
                 },
               },
-              ['Open Audit Workbench']
+              ['Open Audit Tools']
             ),
           ]),
         ]),
@@ -1075,7 +1153,7 @@ export class App {
           ]),
           el('h2', { className: 'hub-card-title' }, ['Case Files']),
           el('p', { className: 'hub-card-desc' }, [
-            'Study 3 real-world identity incidents linked to verified public sources: MGM Resorts (2023), Microsoft Midnight Blizzard (2024), and Snowflake UNC5537 (2024), mapped to practical defences.',
+            'Three real-world identity incidents linked to public sources and mapped to practical defences.',
           ]),
           el('ul', { className: 'hub-card-tags', 'aria-label': 'Real-world identity case files' }, [
             el('li', { className: 'hub-tag' }, ['MGM Resorts (2023)']),
@@ -1098,10 +1176,6 @@ export class App {
             ),
           ]),
         ]),
-      ]),
-
-      el('p', { className: 'sample-note hub-footer-note' }, [
-        'All simulated people, tenants, and companies are fictional sample data. Everything runs 100% client-side in your browser with zero network calls and zero browser storage.',
       ]),
     ]);
   }
@@ -2220,6 +2294,12 @@ export class App {
     const request = this.engine.getCurrentRequest();
     if (!request) return el('div', {}, ['No active case']);
 
+    if (this.lastDeskRequestId !== request.id) {
+      this.lastDeskRequestId = request.id;
+      this.activeEvidenceTab = null;
+      this.selectedScope = null;
+    }
+
     const mission = this.engine.getCurrentMission()!;
     const identity = this.engine.getIdentityById(request.from);
     const completedIds = new Set(this.engine.state.decisions.map((d) => d.requestId));
@@ -2245,6 +2325,10 @@ export class App {
           ? 'Urgent Alert'
           : 'Flagged Request';
 
+    const whoSummary = this.getDeskWhoSummary(request, identity?.name);
+    const showTeamNote = this.shouldShowTeamNote(request);
+    const evidenceOpen = this.activeEvidenceTab !== null;
+
     return el('div', { className: 'desk-layout' }, [
       el('aside', { className: 'inbox-panel', 'aria-label': 'Case queue' }, [
         el('div', { className: 'panel-heading' }, [
@@ -2263,10 +2347,12 @@ export class App {
             const statusText = isActive ? 'Now' : isDone ? 'Done' : 'Next';
             return el('div', { className: `inbox-item ${itemClass}`.trim() }, [
               el('div', { className: 'inbox-item-top' }, [
-                el('span', { className: 'inbox-from' }, [reqIdentity?.name || req?.from || id]),
+                el('span', { className: 'inbox-from' }, [req?.scenarioLabel || reqIdentity?.name || id]),
                 el('span', { className: 'inbox-status' }, [statusText]),
               ]),
-              el('span', { className: 'inbox-scenario' }, [req?.scenarioLabel || '']),
+              reqIdentity?.name && reqIdentity.name !== req?.scenarioLabel
+                ? el('span', { className: 'inbox-scenario' }, [reqIdentity.name])
+                : null,
               el('span', { className: 'inbox-summary' }, [req?.summary || '']),
             ]);
           })
@@ -2303,8 +2389,14 @@ export class App {
             el('h2', {}, [identity ? `${identity.name} (${request.from})` : request.from]),
           ]),
           el(
-            'span',
-            { className: `evidence-status-pill ${evidenceChecked ? 'checked' : ''}`.trim() },
+            'button',
+            {
+              type: 'button',
+              className: `evidence-status-pill ${evidenceChecked ? 'checked' : ''}`.trim(),
+              'data-check-access-pass': 'header',
+              'aria-expanded': String(this.activeEvidenceTab === 'token'),
+              onclick: () => this.openAccessPass(),
+            },
             [evidenceChecked ? 'Clues checked (+20 pts)' : 'Check Access Pass (+20 pts)']
           ),
         ]),
@@ -2312,8 +2404,8 @@ export class App {
         // Structured 3-part plain summary at the top of every request (including Recruiter Mode)
         el('div', { className: 'plain-summary-card', 'aria-label': 'Quick summary' }, [
           el('div', { className: 'plain-summary-row' }, [
-            el('span', { className: 'plain-summary-label' }, ['Who is asking']),
-            el('p', { className: 'plain-summary-text' }, [request.plainSummary.who]),
+            el('span', { className: 'plain-summary-label' }, [whoSummary.label]),
+            el('p', { className: 'plain-summary-text' }, [whoSummary.text]),
           ]),
           el('div', { className: 'plain-summary-row' }, [
             el('span', { className: 'plain-summary-label' }, ['What they want']),
@@ -2325,18 +2417,20 @@ export class App {
           ]),
         ]),
 
-        // Team Proposal Box
-        el('div', { className: 'escalation-proposal-box' }, [
-          el('div', { className: 'proposal-meta-row' }, [
-            el('span', { className: 'proposal-who mono' }, [
-              `${request.escalation.raisedBy.split(' ')[0]}'s note (${request.escalation.raisedByRole})`,
-            ]),
-            el('span', { className: 'proposal-reach mono' }, [
-              `Affects: ${request.escalation.affectedLabel}`,
-            ]),
-          ]),
-          el('p', { className: 'proposal-text' }, [request.escalation.teamProposal]),
-        ]),
+        // Team Proposal Box (shown only when it adds a new fact beyond the summary)
+        showTeamNote
+          ? el('div', { className: 'escalation-proposal-box' }, [
+              el('div', { className: 'proposal-meta-row' }, [
+                el('span', { className: 'proposal-who mono' }, [
+                  `${request.escalation.raisedBy.split(' ')[0]}'s note (${request.escalation.raisedByRole})`,
+                ]),
+                el('span', { className: 'proposal-reach mono' }, [
+                  `Affects: ${request.escalation.affectedLabel}`,
+                ]),
+              ]),
+              el('p', { className: 'proposal-text' }, [request.escalation.teamProposal]),
+            ])
+          : null,
 
         matchingCarryOver.length > 0 && request.escalation.carryOverNote
           ? el('div', { className: 'carryover-alert-bar', role: 'alert' }, [
@@ -2354,20 +2448,10 @@ export class App {
             ])
           : null,
 
-        el('div', { className: 'evidence-tabs', role: 'tablist', 'aria-label': 'Clues and evidence' }, [
-          this.renderTabBtn('details', 'Details', false),
-          this.renderTabBtn('token', 'Access Pass', false),
-          this.renderTabBtn('sentry', 'Sentry', true),
-        ]),
-
-        el('div', { className: 'evidence-content', role: 'tabpanel' }, [
-          this.renderEvidenceContent(request),
-        ]),
-
-        // Desktop Decision Controls
-        el('div', { className: 'decision-section' }, [
+        // Decision Controls directly after request summary (on both phone and desktop)
+        el('div', { className: 'decision-section', role: 'group', 'aria-label': 'Your choices' }, [
           el('p', { className: 'decision-hint' }, [
-            'Make your call (tap an option, or press keys 1 to 4 on a keyboard):',
+            'Make your call (tap an option, or press 1 to 4):',
           ]),
           el(
             'div',
@@ -2375,6 +2459,45 @@ export class App {
             request.options.map((opt, idx) => this.renderDecisionButton(opt, idx))
           ),
         ]),
+
+        // Evidence tabs & collapsible panel (collapsed by default, one tap away)
+        el(
+          'div',
+          {
+            className: 'evidence-section',
+            'data-evidence-open': String(evidenceOpen),
+          },
+          [
+            el('div', { className: 'evidence-bar-head' }, [
+              el('span', { className: 'evidence-bar-label' }, ['Evidence & Clues']),
+              el('span', { className: 'evidence-bar-hint' }, [
+                evidenceOpen
+                  ? 'Tap active tab to hide'
+                  : 'One tap to inspect before you decide',
+              ]),
+            ]),
+            el(
+              'div',
+              { className: 'evidence-tabs', role: 'tablist', 'aria-label': 'Clues and evidence' },
+              [
+                this.renderTabBtn('details', 'Details', false),
+                this.renderTabBtn('token', 'Access Pass', false),
+                this.renderTabBtn('sentry', 'Sentry', true),
+              ]
+            ),
+            evidenceOpen
+              ? el(
+                  'div',
+                  {
+                    className: 'evidence-content',
+                    role: 'tabpanel',
+                    'data-evidence-panel': this.activeEvidenceTab!,
+                  },
+                  [this.renderEvidenceContent(request)]
+                )
+              : null,
+          ]
+        ),
       ]),
 
       // Right Column: Sentry Panel (Desktop)
@@ -2389,13 +2512,6 @@ export class App {
           ]),
         ]),
       ]),
-
-      // Mobile Sticky Decision Bar
-      el(
-        'div',
-        { className: 'mobile-decisions', role: 'group', 'aria-label': 'Your choices' },
-        request.options.map((opt, idx) => this.renderDecisionButton(opt, idx))
-      ),
     ]);
   }
 
@@ -2430,12 +2546,16 @@ export class App {
       {
         type: 'button',
         role: 'tab',
+        'data-evidence-tab': id,
         'aria-selected': String(isActive),
+        'aria-expanded': String(isActive),
         className: `tab-btn ${isActive ? 'active' : ''} ${mobileOnly ? 'mobile-only-tab' : ''}`.trim(),
         onclick: () => {
-          this.activeEvidenceTab = id;
-          this.scrollEvidenceTab = id !== 'details' && window.innerWidth < 960;
-          if (id !== 'details') {
+          const nextTab = isActive ? null : id;
+          this.activeEvidenceTab = nextTab;
+          this.scrollEvidenceTab =
+            nextTab !== null && typeof window !== 'undefined' && window.innerWidth < 960;
+          if (nextTab !== null && id !== 'details') {
             this.engine.checkEvidence(id);
           }
           this.render();
@@ -2478,11 +2598,10 @@ export class App {
             {
               type: 'button',
               className: 'ghost',
+              'data-check-access-pass': 'sentry',
               onclick: () => {
                 this.engine.checkEvidence('sentry-check');
-                this.activeEvidenceTab = 'token';
-                this.engine.checkEvidence('token');
-                this.render();
+                this.openAccessPass();
               },
             },
             [checked ? 'Access Pass Checked' : 'Check Access Pass']
@@ -2633,22 +2752,6 @@ export class App {
           );
         }
       }
-
-      children.push(
-        el(
-          'button',
-          {
-            type: 'button',
-            className: 'ghost',
-            onclick: () => {
-              this.activeEvidenceTab = 'token';
-              this.engine.checkEvidence('token');
-              this.render();
-            },
-          },
-          ['Open Access Pass']
-        )
-      );
 
       return el('div', { style: 'display: flex; flex-direction: column; gap: 0.75rem;' }, children);
     }

@@ -171,6 +171,7 @@ export const WEEK1_EXTRA_REQUESTS: Request[] = [
       raisedBy: 'Sam Patel',
       raisedByRole: 'IT Support',
       teamProposal: 'Sam suggests approving the 1-year pass so the Operations Manager never has to renew it on busy Fridays.',
+      hideTeamNote: true,
       proposalAction: 'allow',
       affectedIdentities: 1,
       affectedLabel: '1 rota helper acting as Operations Manager',

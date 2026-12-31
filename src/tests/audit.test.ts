@@ -508,15 +508,15 @@ describe('Ported UK PII Sanitiser Rules (from ai-identity-risk-check)', () => {
     expect(sampleForms.sanitisedText).not.toContain('ghp_[REDACTED-SAMPLE]');
     expect(sampleForms.sanitisedText).not.toContain('AKIA[EXAMPLE-KEY]');
     expect(sampleForms.sanitisedText).toContain('[API_TOKEN_');
-    expect(logRes.sanitisedText).not.toContain('CF31 1AA');
+    expect(logRes.sanitisedText).not.toContain('CF62 1AA');
 
     // Category toggle
     const emailOnly = sanitiseUkPii(
-      'Contact alex@example.com at CF31 1AA on 01656 123456.',
+      'Contact alex@example.com at CF62 1AA on 01632 960123.',
       { enabledCategories: new Set<PiiCategoryId>(['email']) }
     );
     expect(emailOnly.sanitisedText).toBe(
-      'Contact [EMAIL_1] at CF31 1AA on 01656 123456.'
+      'Contact [EMAIL_1] at CF62 1AA on 01632 960123.'
     );
 
     // False positive guards
@@ -563,7 +563,7 @@ describe('Audit Workbench UI (?tab=audit) Rendering & Sub-Tab Switching', () => 
     new App(engine, root as unknown as HTMLElement, createMockThemeEnv('light'));
 
     expect(root.querySelector('[data-screen="audit"]')).not.toBeNull();
-    expect(root.textContent).toContain('Audit Workbench');
+    expect(root.textContent).toContain('Audit Tools');
     expect(root.textContent).toContain('Entra AI Identity Auditor');
     expect(root.textContent).toContain('AI Identity Risk Check');
     expect(root.textContent).toContain('Severn Valley Logistics Ltd');

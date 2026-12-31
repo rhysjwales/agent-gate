@@ -112,12 +112,12 @@ export const SCENARIO_C_ALERT_RESULT_COPY = {
 } as const;
 
 export const SCENARIO_C_HELPDESK_GUARD_COPY = {
-  heading: 'Helpdesk Reset Guard in the Audit Workbench',
+  heading: 'Helpdesk Reset Guard in Audit Tools',
   noFindingNote:
     'No non-human identity (NHI) finding ID is invented for helpdesk social engineering because the vulnerability sits in human verification and MFA recovery workflows rather than a non-human identity object.',
   detail:
-    'To test and enforce real helpdesk reset policy, open the Audit Workbench (Entra AI Identity Auditor and Helpdesk Reset Guard). It covers Standard and Privileged verification tiers (directory contact confirmation, manager or peer-admin callback, Entra Verified ID and FIDO2 step-up) and records every decision in a tamper-evident SHA-256 hash-chained audit ledger.',
-  linkLabel: 'Open Audit Workbench (Helpdesk Reset Guard)',
+    'To test and enforce real helpdesk reset policy, open Audit Tools (Entra AI Identity Auditor and Helpdesk Reset Guard). It covers Standard and Privileged verification tiers (directory contact confirmation, manager or peer-admin callback, Entra Verified ID and FIDO2 step-up) and records every decision in a tamper-evident SHA-256 hash-chained audit ledger.',
+  linkLabel: 'Open Audit Tools (Helpdesk Reset Guard)',
   href: SCENARIO_C_TENANT.helpdeskGuardUrl,
 } as const;
 

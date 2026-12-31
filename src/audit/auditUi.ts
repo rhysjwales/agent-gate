@@ -549,7 +549,7 @@ function renderAuditorSubTab(
         el('div', { className: 'audit-card-head' }, [
           el('div', {}, [
             el('p', { className: 'audit-kicker mono' }, [
-              'Entra AI Identity Auditor // Demo Tenant Showcase',
+              'Entra AI Identity Auditor // Demo Tenant',
             ]),
             el('h2', { className: 'audit-section-title' }, [
               `${dataset.tenant_display_name} (${dataset.primary_domain})`,
@@ -2204,13 +2204,13 @@ export function renderAuditWorkbench(
 
     el('header', { className: 'section-intro audit-header' }, [
       el('div', { className: 'audit-inline-badges' }, [
-        el('span', { className: 'console-eyebrow' }, ['Audit Workbench // ?tab=audit']),
+        el('span', { className: 'console-eyebrow' }, ['Audit Tools // ?tab=audit']),
         el('span', { className: 'audit-chip audit-chip-ok mono' }, ['100% CLIENT-SIDE']),
         el('span', { className: 'audit-chip audit-chip-neutral mono' }, [
           'ZERO NETWORK OR STORAGE',
         ]),
       ]),
-      el('h1', { className: 'page-heading' }, ['Audit Workbench']),
+      el('h1', { className: 'page-heading' }, ['Audit Tools']),
       el('p', { className: 'briefing-text' }, [
         'Offline Entra AI Identity Auditor and AI Identity Risk Check: inspect Severn Valley Logistics demo tenant findings, export JSON/CSV/Markdown reports, preview dry-run PowerShell (-WhatIf) remediations, track checks in an in-memory Helpdesk Reset Guard Ledger, triage Entra exports, and redact UK PII locally.',
       ]),
@@ -2221,7 +2221,7 @@ export function renderAuditWorkbench(
       {
         className: 'audit-subtabs',
         role: 'tablist',
-        'aria-label': 'Audit Workbench tools',
+        'aria-label': 'Audit tools',
       },
       AUDIT_SUB_TABS.map((tab, idx) => {
         const selected = state.activeSubTab === tab.id;
