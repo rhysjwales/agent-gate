@@ -24,6 +24,7 @@ import {
   TeamMember,
 } from '../data/types';
 import { EVIDENCE_DATA, GAME_DATA } from '../data/game-data';
+import { CAMBRIAN_WATER_REQUESTS } from '../data/missions-cambrian-water';
 import { FOCUS_AREAS, getCompanyPack, getFocusAreasForCompany } from '../data/companies';
 import { getControlById } from '../data/controls';
 import {
@@ -214,6 +215,13 @@ export function getOptionLabel(option: Pick<DecisionOption, 'action' | 'label'>)
 export function formatRequestLabel(req?: Pick<Request, 'from' | 'scenarioLabel'>, fallback = 'Unknown'): string {
   if (!req) return fallback;
   return req.scenarioLabel ? `${req.from}: ${req.scenarioLabel}` : req.from;
+}
+
+function findRawRequestById(id: string): Request | undefined {
+  return (
+    GAME_DATA.requests.find((r) => r.id === id) ||
+    CAMBRIAN_WATER_REQUESTS.find((r) => r.id === id)
+  );
 }
 
 const EXTRA_IDENTITY_NAMES: Record<string, string> = {
@@ -451,9 +459,10 @@ export function evaluateBoardMeeting(params: {
 
   const isStrictFca = company.boardStrictness === 'strict';
   const isStrictest = company.boardStrictness === 'strictest';
-  const slaDelayThreat =
-    (isStrictFca || isStrictest) &&
-    (currentMeters.friction >= company.trustedLeadBar.friction + 5 || meterDeltas.friction >= 15);
+  const slaDelayThreat = isStrictest
+    ? currentMeters.friction >= company.trustedLeadBar.friction + 3 || meterDeltas.friction >= 12
+    : isStrictFca &&
+      (currentMeters.friction >= company.trustedLeadBar.friction + 5 || meterDeltas.friction >= 15);
 
   let trustAdjustment = 0;
   if (meterDeltas.risk > riskSurgeThreshold) {
@@ -464,19 +473,23 @@ export function evaluateBoardMeeting(params: {
     } else if (isStrictFca) {
       trustAdjustment = -7;
     } else {
-      trustAdjustment = -8;
+      trustAdjustment = -9;
     }
   } else if (slaDelayThreat) {
-    trustAdjustment = isStrictest ? -5 : -4;
+    trustAdjustment = isStrictest ? -6 : -4;
   } else if (soundRatio >= 0.75) {
-    trustAdjustment = isStrictFca || isStrictest ? 4 : 5;
+    trustAdjustment = isStrictest ? 3 : isStrictFca ? 4 : 5;
   } else if (soundRatio >= 0.6) {
     trustAdjustment = isStrictFca || isStrictest ? 2 : 3;
   }
 
-  // Additional penalty on strict boards when both risk surged AND delays threaten settlement SLA
+  // Additional penalty on strict/strictest boards when both risk surged AND delays threaten operations
   if (meterDeltas.risk > riskSurgeThreshold && slaDelayThreat) {
-    trustAdjustment -= 2;
+    trustAdjustment -= isStrictest ? 3 : 2;
+  }
+  // Extra scrutiny on strictest NIS essential-service board when multiple knock-on risks remain open
+  if (isStrictest && carryOverFlags.length >= 2 && trustAdjustment <= 0) {
+    trustAdjustment -= 1;
   }
 
   const trustAfter = clampMeter(currentMeters.trust + trustAdjustment);
@@ -504,7 +517,19 @@ export function evaluateBoardMeeting(params: {
   const weekTopic = weekThemes[week] || 'identity and access controls';
 
   let boardComment: string;
-  if (isStrictFca) {
+  if (isStrictest) {
+    if (meterDeltas.risk > riskSurgeThreshold && slaDelayThreat) {
+      boardComment = `Risk rose by ${pluralise(meterDeltas.risk, 'point')} and work delays hit ${currentMeters.friction}/100 in Week ${week}, jeopardising ${company.name}'s duties as an operator of essential services under NIS Regulations 2018 and NCSC Cyber Assessment Framework (CAF). The board demands immediate remediation on ${weekTopic} to protect treatment plant continuity.`;
+    } else if (meterDeltas.risk > riskSurgeThreshold) {
+      boardComment = `Risk jumped by ${pluralise(meterDeltas.risk, 'point')} in Week ${week}, exposing ${company.name} to enforcement under NIS Regulations 2018 for operators of essential services. Tighten NCSC Cyber Assessment Framework (CAF) controls on ${weekTopic} immediately and safeguard treatment plant continuity.`;
+    } else if (slaDelayThreat) {
+      boardComment = `Risk stayed contained in Week ${week}, but work delays (${currentMeters.friction}/100) hit treatment plant continuity and essential operations monitored under NIS Regulations 2018 and the NCSC Cyber Assessment Framework (CAF). Use scoped OT jump-hosts, short-term windows, and callbacks instead of blanket blocks.`;
+    } else if (trustAdjustment >= 3 && currentMeters.friction <= company.trustedLeadBar.friction) {
+      boardComment = `Strong Week ${week} on ${weekTopic} at ${company.name}. You kept risk controlled (${currentMeters.risk}/100), upheld our NIS Regulations 2018 duties as operators of essential services, maintained treatment plant continuity, and met NCSC Cyber Assessment Framework (CAF) targets. The board approved ${formatCredits(budgetGranted)} for security tools.`;
+    } else {
+      boardComment = `Steady Week ${week} covering ${weekTopic}. Treatment plant continuity and NIS Regulations 2018 duties for operators of essential services held, with room to tighten NCSC Cyber Assessment Framework (CAF) controls and cut operational delays. The board approved ${formatCredits(budgetGranted)} for upcoming security tools.`;
+    }
+  } else if (isStrictFca) {
     if (meterDeltas.risk > riskSurgeThreshold && slaDelayThreat) {
       boardComment = `Risk rose by ${pluralise(meterDeltas.risk, 'point')} and work delays hit ${currentMeters.friction}/100 in Week ${week}, putting ${company.name}'s important business services outside FCA operational resilience impact tolerances. The board demands immediate remediation on ${weekTopic}, full audit trails, and restored payment clearing continuity.`;
     } else if (meterDeltas.risk > riskSurgeThreshold) {
@@ -566,10 +591,13 @@ export function getEarnedSkills(
   };
 
   for (const d of decisions) {
-    const req = GAME_DATA.requests.find((r) => r.id === d.requestId);
+    const req = findRawRequestById(d.requestId);
     if (!req) continue;
 
     if (d.grade === 'best') {
+      if (req.id.startsWith('req-cw-')) {
+        addUnique('Protected operational technology (OT) and treatment-plant continuity under UK NIS Regulations 2018 and NCSC CAF.');
+      }
       if (req.missionId === 1) {
         addUnique('Gave AI helpers only the permissions they needed (least privilege) without blocking real work.');
       }
@@ -822,7 +850,7 @@ export class GameEngine {
   }
 
   getRequestById(id: string): Request | undefined {
-    const req = GAME_DATA.requests.find((r) => r.id === id);
+    const req = findRawRequestById(id);
     if (!req) return undefined;
     return reskinRequest(req, this.getCompany());
   }
@@ -1052,7 +1080,8 @@ export class GameEngine {
       (request.missionId === 1 ||
         request.missionId === 5 ||
         request.id === 'req-12-2' ||
-        request.id === 'req-12-5')
+        request.id === 'req-12-5' ||
+        request.id === 'req-cw-12-6')
     ) {
       if (meters.risk > 0) {
         const cut = Math.min(3, meters.risk - 1);
@@ -1091,7 +1120,8 @@ export class GameEngine {
         request.missionId === 8 ||
         request.id === 'req-12-1' ||
         request.id === 'req-12-4' ||
-        request.id === 'req-12-5') &&
+        request.id === 'req-12-5' ||
+        request.id === 'req-cw-12-6') &&
       meters.risk > 0
     ) {
       const reduced = Math.ceil(meters.risk / 2);
@@ -1135,7 +1165,7 @@ export class GameEngine {
           'Short-Term Admin Access (PIM) removed delays on this time-limited ruling (0 delays).'
         );
       }
-      if ((request.missionId === 14 || request.id === 'req-12-3') && meters.risk > 0) {
+      if ((request.missionId === 14 || request.id === 'req-12-3' || request.id === 'req-cw-12-6') && meters.risk > 0) {
         const cut = Math.min(2, meters.risk - 1);
         if (cut > 0) {
           meters.risk -= cut;
@@ -1372,8 +1402,10 @@ export class GameEngine {
     const activeMissions = this.getPlayableMissionsForCompany();
     const activeRequestIds = new Set(activeMissions.flatMap((m) => m.requestIds));
 
+    const allRequestsPool = [...GAME_DATA.requests, ...CAMBRIAN_WATER_REQUESTS];
+
     return departments.map((dept) => {
-      const deptReqs = GAME_DATA.requests.filter(
+      const deptReqs = allRequestsPool.filter(
         (r) => activeRequestIds.has(r.id) && r.escalation.department === dept
       );
       const openEscalations = deptReqs.filter((r) => !resolvedIds.has(r.id)).length;
@@ -1431,7 +1463,7 @@ export class GameEngine {
     const reasonRate = totalDecisions > 0 ? Math.round((correctReasons / totalDecisions) * 100) : 0;
 
     const unreliableDecisions = decisions.filter((d) => {
-      const req = GAME_DATA.requests.find((r) => r.id === d.requestId);
+      const req = findRawRequestById(d.requestId);
       return req && !req.sentry.reliable;
     });
     const sentryCaughtCount = unreliableDecisions.filter((d) => d.sentryCaught).length;

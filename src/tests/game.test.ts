@@ -17,6 +17,7 @@ import {
 } from '../engine/state';
 import { runCampaignSimulation, runSeededBatchSimulation } from '../engine/simulation';
 import { GAME_DATA, EVIDENCE_DATA } from '../data/game-data';
+import { CAMBRIAN_WATER_REQUESTS } from '../data/missions-cambrian-water';
 import {
   COMPANY_PACKS,
   FOCUS_AREAS,
@@ -41,7 +42,7 @@ function playFullCampaign(
   while (
     engine.state.screen !== 'report' &&
     engine.state.screen !== 'breach' &&
-    guard < 400
+    guard < 500
   ) {
     guard++;
     if (
@@ -437,14 +438,25 @@ describe('Stage 1: Company Packs & Campaign Map', () => {
     expect(nqp.missionIds).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
     expect(nqp.decisionCount).toBe(60);
 
+    const cw = getCompanyPack('cambrian-water');
+    expect(cw.playable).toBe(true);
+    expect(cw.comingSoonNote).toBeUndefined();
+    expect(cw.startBudget).toBe(6);
+    expect(cw.team).toHaveLength(5);
+    expect(cw.trustedLeadBar).toEqual({ risk: 30, friction: 35, trust: 70 });
+    expect(cw.carryOverMultiplier).toBe(1.75);
+    expect(cw.carryOverLabel).toContain('75%');
+    expect(cw.boardStrictness).toBe('strictest');
+    expect(cw.missionIds).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(cw.decisionCount).toBe(70);
+
     const locked = COMPANY_PACKS.filter((c) => !c.playable);
-    expect(locked).toHaveLength(1);
-    expect(locked.map((c) => c.id)).toEqual(['cambrian-water']);
+    expect(locked).toHaveLength(0);
 
     const engine = new GameEngine();
     expect(engine.selectCompany('taff-vale-housing')).toBe(true);
     expect(engine.selectCompany('north-quay-payments')).toBe(true);
-    expect(engine.selectCompany('cambrian-water')).toBe(false);
+    expect(engine.selectCompany('cambrian-water')).toBe(true);
     expect(engine.selectCompany('severn-valley-logistics')).toBe(true);
   });
 
@@ -787,7 +799,7 @@ describe('Full 5-Week Campaign: Deterministic Balance Simulation & Integrity (Se
     const refIds = new Set(GAME_DATA.references.map((r) => r.id));
     const evidenceIds = new Set(EVIDENCE_DATA.map((e) => e.id));
 
-    for (const req of GAME_DATA.requests) {
+    for (const req of [...GAME_DATA.requests, ...CAMBRIAN_WATER_REQUESTS]) {
       expect(identityIds.has(req.from)).toBe(true);
       expect(policyIds.has(req.policyId)).toBe(true);
       expect(req.references.length).toBeGreaterThanOrEqual(2);
@@ -816,6 +828,7 @@ describe('Full 5-Week Campaign: Deterministic Balance Simulation & Integrity (Se
       'src/data/missions-week3-5.ts',
       'src/data/missions-taff-vale.ts',
       'src/data/missions-north-quay.ts',
+      'src/data/missions-cambrian-water.ts',
       'src/engine/reskin.ts',
       'src/engine/state.ts',
       'src/engine/simulation.ts',
@@ -1516,6 +1529,369 @@ describe('Checkpoint 3: North Quay Payments (12 Missions, 60 Cases, Hard Difficu
     expect(orderedIds).toHaveLength(60);
     const orderedBest = orderedIds.map((id) => {
       const req = GAME_DATA.requests.find((r) => r.id === id)!;
+      return req.options.findIndex((o) => o.grade === 'best');
+    });
+    for (let i = 1; i < orderedBest.length; i++) {
+      expect(orderedBest[i]).not.toBe(orderedBest[i - 1]);
+    }
+  });
+});
+
+describe('Checkpoint 4: Cambrian Water (12 Missions, 70 Cases, Expert Difficulty, OT & NIS 2018)', () => {
+  it('builds the full 12-mission, 70-request Cambrian Water campaign while keeping SVL (40), TVH (50), and NQP (60) intact', () => {
+    const cw = getCompanyPack('cambrian-water');
+    const map = getCampaignMapForCompany(cw);
+    expect(map).toHaveLength(12);
+    expect(map.filter((m) => m.playableMissionId !== undefined)).toHaveLength(12);
+    expect(map.map((m) => m.planNumber)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(getPolicyAreasForCompany(cw)).toHaveLength(12);
+    expect(getFocusAreasForCompany(cw)).toHaveLength(12);
+
+    const countsByCompany: [CompanyPackId, number, number][] = [
+      ['severn-valley-logistics', 8, 40],
+      ['taff-vale-housing', 10, 50],
+      ['north-quay-payments', 12, 60],
+      ['cambrian-water', 12, 70],
+    ];
+    for (const [cid, expectedMissions, expectedRequests] of countsByCompany) {
+      const eng = new GameEngine();
+      eng.startCampaign(cid);
+      const missions = eng.getPlayableMissionsForCompany();
+      const totalReqs = missions.reduce((sum, m) => sum + m.requestIds.length, 0);
+      expect(missions).toHaveLength(expectedMissions);
+      expect(totalReqs).toBe(expectedRequests);
+      expect(eng.getMaxPossibleScore()).toBe(expectedRequests * 100);
+    }
+  });
+
+  it('completes a full 12-mission, 70-request, 5-week, 4-board-check-in Cambrian Water playthrough across all key endings', () => {
+    const allReqs = [...GAME_DATA.requests, ...CAMBRIAN_WATER_REQUESTS];
+
+    // 1. Best play -> Trusted Lead with 7000/7000 (100% score)
+    const engine = new GameEngine();
+    playFullCampaign(
+      engine,
+      (reqId) => {
+        const req = allReqs.find((r) => r.id === reqId)!;
+        return req.options.find((o) => o.grade === 'best')!.action;
+      },
+      true,
+      true,
+      'cambrian-water'
+    );
+
+    expect(engine.state.screen).toBe('report');
+    expect(engine.state.decisions).toHaveLength(70);
+    expect(engine.state.completedMissionIds).toHaveLength(12);
+    expect(engine.state.boardMeetings).toHaveLength(4);
+    expect(engine.state.boardMeetings.map((b) => b.week)).toEqual([1, 2, 3, 4]);
+    expect(engine.state.currentWeek).toBe(5);
+    expect(engine.state.score).toBe(7000);
+    expect(engine.getMaxPossibleScore()).toBe(7000);
+    expect(engine.state.meters.risk).toBeLessThanOrEqual(30);
+    expect(engine.state.meters.friction).toBeLessThanOrEqual(35);
+    expect(engine.state.meters.trust).toBeGreaterThanOrEqual(70);
+    expect(engine.getEnding().id).toBe('trusted-lead');
+    expect(engine.getEarnedSkills().some((s) => s.includes('NIS Regulations 2018'))).toBe(true);
+
+    // Report stats include the 3 extra misled-Sentry OT cases
+    const stats = engine.getReportStats();
+    expect(stats.evidenceRate).toBe(100);
+    expect(stats.unreliableTotal).toBeGreaterThanOrEqual(11);
+    expect(stats.sentryCaughtCount).toBe(stats.unreliableTotal);
+
+    // Every strictest board check-in explicitly references NIS Regulations 2018, operators of essential services, NCSC CAF, and treatment plant continuity
+    for (const meeting of engine.state.boardMeetings) {
+      expect(meeting.boardComment).toMatch(/NIS Regulations 2018/i);
+      expect(meeting.boardComment).toMatch(/operators? of essential services/i);
+      expect(meeting.boardComment).toMatch(/NCSC Cyber Assessment Framework \(CAF\)/i);
+      expect(meeting.boardComment).toMatch(/treatment plant continuity/i);
+    }
+
+    // 2. Best with proactive lead setup (12 policies, controls, 5 team members) -> Trusted Lead
+    const leadBest = runCampaignSimulation('best-with-lead-setup', {
+      companyId: 'cambrian-water',
+    });
+    expect(leadBest.endingId).toBe('trusted-lead');
+    expect(leadBest.decisionsCount).toBe(70);
+    expect(leadBest.boardMeetingsCount).toBe(4);
+    expect(leadBest.score).toBe(7000);
+    expect(leadBest.controlsBought.length).toBeGreaterThanOrEqual(7);
+
+    // 3. Always allow -> Breach
+    const allowRes = runCampaignSimulation('always-allow', {
+      companyId: 'cambrian-water',
+    });
+    expect(allowRes.decisionsCount).toBe(70);
+    expect(allowRes.breachOccurred).toBe(true);
+    expect(allowRes.endingId).toBe('breach');
+
+    // 4. Always deny -> Locked Down
+    const denyRes = runCampaignSimulation('always-deny', {
+      companyId: 'cambrian-water',
+    });
+    expect(denyRes.decisionsCount).toBe(70);
+    expect(denyRes.meters.friction).toBeGreaterThanOrEqual(65);
+    expect(denyRes.endingId).toBe('locked-down');
+
+    // 5. Mixed runs -> complete 70 cases cleanly without breach
+    const cautious = runCampaignSimulation('mixed-cautious', {
+      companyId: 'cambrian-water',
+    });
+    expect(cautious.decisionsCount).toBe(70);
+    expect(cautious.breachOccurred).toBe(false);
+    expect(['holding-the-line', 'trusted-lead']).toContain(cautious.endingId);
+
+    const recovery = runCampaignSimulation('mixed-recovery', {
+      companyId: 'cambrian-water',
+    });
+    expect(recovery.decisionsCount).toBe(70);
+    expect(recovery.breachOccurred).toBe(false);
+    expect(['holding-the-line', 'trusted-lead']).toContain(recovery.endingId);
+
+    // 6. 100 seeded random runs complete cleanly
+    const tally = runSeededBatchSimulation(100, 'cambrian-water');
+    expect(Object.values(tally).reduce((a, b) => a + b, 0)).toBe(100);
+    expect(tally['breach'] + tally['too-open']).toBeGreaterThan(0);
+  });
+
+  it('is strictly harder than North Quay Payments under identical suboptimal/random strategies and strictest board check-ins', () => {
+    const nqp = getCompanyPack('north-quay-payments');
+    const cw = getCompanyPack('cambrian-water');
+
+    // 1. Strictest board check-ins penalise risk surges & essential-service delays harder than North Quay
+    const surgeNqp = evaluateBoardMeeting({
+      week: 2,
+      company: nqp,
+      currentMeters: { risk: 40, friction: 46, trust: 50 },
+      weekStartMeters: { risk: 24, friction: 30, trust: 50 },
+      weekDecisions: [],
+      carryOverFlags: ['rogue-oauth-app', 'standing-admin'],
+    });
+    const surgeCw = evaluateBoardMeeting({
+      week: 2,
+      company: cw,
+      currentMeters: { risk: 40, friction: 46, trust: 50 },
+      weekStartMeters: { risk: 24, friction: 30, trust: 50 },
+      weekDecisions: [],
+      carryOverFlags: ['rogue-oauth-app', 'standing-admin'],
+    });
+    expect(surgeCw.trustAdjustment).toBeLessThan(surgeNqp.trustAdjustment);
+    expect(surgeCw.boardComment).toMatch(/NIS Regulations 2018/i);
+    expect(surgeCw.boardComment).toMatch(/NCSC Cyber Assessment Framework \(CAF\)/i);
+    expect(surgeCw.boardComment).toMatch(/treatment plant continuity/i);
+
+    // 2. Carry-over multiplier amplifies risk at 1.75x on Cambrian Water (vs 1.5x on NQP)
+    const engCw = new GameEngine();
+    engCw.startCampaign('cambrian-water');
+    engCw.addCarryOverFlag('wide-agent-scopes');
+    engCw.state.currentMissionId = 7;
+    engCw.state.currentRequestIndex = 0;
+    engCw.state.screen = 'desk';
+    engCw.makeDecision('allow'); // Base +8 risk * 1.75 = 14
+    expect(engCw.state.lastDecision!.carryOverAffected).toBe(true);
+    expect(engCw.state.lastDecision!.metersDelta.risk).toBe(14);
+
+    // 3. Across 100 identical seeded random runs, breach rate on Cambrian Water exceeds North Quay Payments
+    const nqpTally = runSeededBatchSimulation(100, 'north-quay-payments');
+    const cwTally = runSeededBatchSimulation(100, 'cambrian-water');
+    expect(cwTally.breach).toBeGreaterThanOrEqual(nqpTally.breach);
+    expect(cwTally.breach + cwTally['too-open']).toBeGreaterThanOrEqual(
+      nqpTally.breach + nqpTally['too-open']
+    );
+
+    // 4. Under an identical suboptimal strategy (allow every 5th case, good on every 3rd, best otherwise)
+    const allReqs = [...GAME_DATA.requests, ...CAMBRIAN_WATER_REQUESTS];
+    const runSuboptimal = (companyId: CompanyPackId) => {
+      const eng = new GameEngine();
+      let idx = 0;
+      playFullCampaign(
+        eng,
+        (reqId) => {
+          idx++;
+          const req = allReqs.find((r) => r.id === reqId)!;
+          if (idx % 5 === 0) return 'allow';
+          if (idx % 3 === 0) return (req.options.find((o) => o.grade === 'good') || req.options[0]).action;
+          return req.options.find((o) => o.grade === 'best')!.action;
+        },
+        true,
+        true,
+        companyId
+      );
+      return eng.state.meters;
+    };
+
+    const mNqp = runSuboptimal('north-quay-payments');
+    const mCw = runSuboptimal('cambrian-water');
+    expect(mCw.risk).toBeGreaterThan(mNqp.risk);
+  });
+
+  it('supports independent 5-person team assignments including OT Security Engineer Gareth Pugh', () => {
+    const engine = new GameEngine();
+    engine.startCampaign('cambrian-water');
+    expect(engine.state.team).toHaveLength(5);
+    const [bethan, tomos, farah, liam, gareth] = engine.state.team;
+    expect(bethan.name).toBe('Bethan Evans');
+    expect(tomos.name).toBe('Tomos Lloyd');
+    expect(farah.name).toBe('Farah Aziz');
+    expect(liam.name).toBe("Liam O'Connor");
+    expect(gareth.name).toBe('Gareth Pugh');
+    expect(gareth.role).toBe('OT Security Engineer');
+
+    // Assign Gareth Pugh to helpdesk-checks (Mission 3 / id 4) and verify friction reduction on req-cw-4-6
+    expect(engine.assignTeamFocus(bethan.id, 'agent-scopes')).toBe(true);
+    expect(engine.assignTeamFocus(tomos.id, 'ticket-triage')).toBe(true);
+    expect(engine.assignTeamFocus(farah.id, 'agent-scopes')).toBe(true);
+    expect(engine.assignTeamFocus(liam.id, 'ticket-triage')).toBe(true);
+    expect(engine.assignTeamFocus(gareth.id, 'helpdesk-checks')).toBe(true);
+
+    engine.state.currentMissionId = 4;
+    engine.state.currentRequestIndex = 5; // req-cw-4-6 (6th request of Mission 3)
+    engine.state.screen = 'desk';
+    expect(engine.getCurrentRequest()?.id).toBe('req-cw-4-6');
+    engine.makeDecision('narrow'); // Normally +1 friction -> reduced to 0 by Gareth Pugh
+    expect(engine.state.lastDecision!.metersDelta.friction).toBe(0);
+    expect(engine.state.lastDecision!.modifierNotes.some((n) => n.includes('Gareth Pugh'))).toBe(
+      true
+    );
+
+    // Advancing to Week 2 auto-distributes all 5 team members across Week 2 missions (M4, M5, M6)
+    engine.state.completedMissionIds = [1, 2, 4];
+    engine.advanceToNextWeek();
+    expect(engine.state.currentWeek).toBe(2);
+    expect(new Set(engine.state.team.map((m) => m.focusArea))).toEqual(
+      new Set(['jit-admin', 'oauth-governance', 'access-cleanup'])
+    );
+  });
+
+  it('reskins all 12 Cambrian Water missions, 70 requests, evidence, policies, and reports with zero SVL, TVH, or NQP leaks', () => {
+    const allReqs = [...GAME_DATA.requests, ...CAMBRIAN_WATER_REQUESTS];
+    const engine = new GameEngine();
+    playFullCampaign(
+      engine,
+      (reqId) => {
+        const req = allReqs.find((r) => r.id === reqId)!;
+        return req.options.find((o) => o.grade === 'best')!.action;
+      },
+      true,
+      true,
+      'cambrian-water'
+    );
+
+    const forbidden = [
+      /Severn Valley/i,
+      /svl\.example/i,
+      /Taff Vale/i,
+      /tvh\.example/i,
+      /North Quay/i,
+      /nqp\.example/i,
+      /\bBristol\b/i,
+      /\bSam Patel\b/,
+      /\bOwen Pritchard\b/,
+      /\bNadia Khan\b/,
+      /\bHannah Reid\b/,
+      /\bDev Malik\b/,
+      /\bCallum Ward\b/,
+      /\bPriya Nair\b/,
+    ];
+
+    const missions = engine.getPlayableMissionsForCompany();
+    expect(missions).toHaveLength(12);
+
+    let sawCwDomain = false;
+    let sawCambrianName = false;
+    const seenHelpers = new Set<string>();
+
+    for (const m of missions) {
+      const mText = JSON.stringify(m);
+      for (const rx of forbidden) {
+        expect(mText, `Leftover ${rx} in mission ${m.id}`).not.toMatch(rx);
+      }
+      for (const reqId of m.requestIds) {
+        const req = engine.getRequestById(reqId)!;
+        seenHelpers.add(req.escalation.raisedBy);
+        const rText = JSON.stringify(req);
+        if (rText.includes('cambrianwater.example')) sawCwDomain = true;
+        if (rText.includes('Cambrian Water')) sawCambrianName = true;
+        for (const rx of forbidden) {
+          expect(rText, `Leftover ${rx} in request ${reqId}`).not.toMatch(rx);
+        }
+        for (const ev of engine.getEvidenceForRequest(req)) {
+          const eText = JSON.stringify(ev);
+          if (eText.includes('cambrianwater.example')) sawCwDomain = true;
+          for (const rx of forbidden) {
+            expect(eText, `Leftover ${rx} in evidence ${ev.id}`).not.toMatch(rx);
+          }
+        }
+      }
+    }
+
+    // All 5 named Cambrian Water team members escalate cases across the 12 missions
+    expect(seenHelpers.has('Bethan Evans')).toBe(true);
+    expect(seenHelpers.has('Tomos Lloyd')).toBe(true);
+    expect(seenHelpers.has('Farah Aziz')).toBe(true);
+    expect(seenHelpers.has("Liam O'Connor")).toBe(true);
+    expect(seenHelpers.has('Gareth Pugh')).toBe(true);
+
+    for (const area of engine.getPolicyAreas()) {
+      const aText = JSON.stringify(area);
+      for (const rx of forbidden) {
+        expect(aText, `Leftover ${rx} in policy area ${area.id}`).not.toMatch(rx);
+      }
+    }
+
+    for (const focus of engine.getFocusAreas('Gareth Pugh')) {
+      const fText = JSON.stringify(focus);
+      for (const rx of forbidden) {
+        expect(fText, `Leftover ${rx} in focus area ${focus.id}`).not.toMatch(rx);
+      }
+    }
+
+    const md = engine.generateMarkdownReport();
+    expect(md).toContain('Cambrian Water');
+    expect(md).toContain('7000 / 7000');
+    for (const rx of forbidden) {
+      expect(md, `Leftover ${rx} in Markdown report`).not.toMatch(rx);
+    }
+
+    expect(sawCwDomain).toBe(true);
+    expect(sawCambrianName).toBe(true);
+  });
+
+  it('spreads best button positions across the 10 new Cambrian Water OT requests and full 70-request order with zero adjacent repeats', () => {
+    expect(CAMBRIAN_WATER_REQUESTS).toHaveLength(10);
+
+    // Includes moments where Sentry misses an OT risk
+    const unreliableOt = CAMBRIAN_WATER_REQUESTS.filter((r) => !r.sentry.reliable);
+    expect(unreliableOt.length).toBeGreaterThanOrEqual(3);
+
+    const newIndices = CAMBRIAN_WATER_REQUESTS.map((r) =>
+      r.options.findIndex((o) => o.grade === 'best')
+    );
+    expect(new Set(newIndices)).toEqual(new Set([0, 1, 2, 3]));
+    for (let i = 1; i < newIndices.length; i++) {
+      expect(newIndices[i]).not.toBe(newIndices[i - 1]);
+    }
+
+    // Varied correctReasonIndex across the 10 new OT requests
+    const reasonCounts = [0, 0, 0];
+    for (const req of CAMBRIAN_WATER_REQUESTS) {
+      for (const opt of req.options) {
+        reasonCounts[opt.correctReasonIndex]++;
+      }
+    }
+    expect(reasonCounts[0]).toBeGreaterThanOrEqual(5);
+    expect(reasonCounts[1]).toBeGreaterThanOrEqual(5);
+    expect(reasonCounts[2]).toBeGreaterThanOrEqual(5);
+
+    // Full 70-request Cambrian Water playthrough order has zero adjacent repeats
+    const allReqs = [...GAME_DATA.requests, ...CAMBRIAN_WATER_REQUESTS];
+    const engine = new GameEngine();
+    engine.startCampaign('cambrian-water');
+    const orderedIds = engine.getPlayableMissionsForCompany().flatMap((m) => m.requestIds);
+    expect(orderedIds).toHaveLength(70);
+    const orderedBest = orderedIds.map((id) => {
+      const req = allReqs.find((r) => r.id === id)!;
       return req.options.findIndex((o) => o.grade === 'best');
     });
     for (let i = 1; i < orderedBest.length; i++) {

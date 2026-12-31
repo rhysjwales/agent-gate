@@ -1,4 +1,5 @@
 import { GAME_DATA } from '../data/game-data';
+import { CAMBRIAN_WATER_REQUESTS } from '../data/missions-cambrian-water';
 import { ActionType, CompanyPackId, ControlId, FocusAreaId, PolicyDomainId } from '../data/types';
 import { EndingId, GameEngine, MetersState } from './state';
 
@@ -91,7 +92,7 @@ export function runCampaignSimulation(
   while (
     engine.state.screen !== 'report' &&
     engine.state.screen !== 'breach' &&
-    guard < 400
+    guard < 500
   ) {
     guard++;
 
@@ -216,5 +217,7 @@ export function runSeededBatchSimulation(
 }
 
 export function validateMissionRequests() {
-  return GAME_DATA.requests.every((r) => r.options.some((o) => o.grade === 'best'));
+  return [...GAME_DATA.requests, ...CAMBRIAN_WATER_REQUESTS].every((r) =>
+    r.options.some((o) => o.grade === 'best')
+  );
 }

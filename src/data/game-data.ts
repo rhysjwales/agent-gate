@@ -40,6 +40,13 @@ import {
   NORTH_QUAY_REQUESTS,
   NORTH_QUAY_SCOPES,
 } from './missions-north-quay';
+import {
+  CAMBRIAN_WATER_EVIDENCE,
+  CAMBRIAN_WATER_IDENTITIES,
+  CAMBRIAN_WATER_POLICIES,
+  CAMBRIAN_WATER_REFERENCES,
+  CAMBRIAN_WATER_SCOPES,
+} from './missions-cambrian-water';
 
 export const GAME_DATA: GameData = {
   identities: [
@@ -58,6 +65,7 @@ export const GAME_DATA: GameData = {
     ...WEEK3_5_IDENTITIES,
     ...TAFF_VALE_IDENTITIES,
     ...NORTH_QUAY_IDENTITIES,
+    ...CAMBRIAN_WATER_IDENTITIES,
   ],
   policies: [
     {
@@ -79,6 +87,7 @@ export const GAME_DATA: GameData = {
     ...WEEK3_5_POLICIES,
     ...TAFF_VALE_POLICIES,
     ...NORTH_QUAY_POLICIES,
+    ...CAMBRIAN_WATER_POLICIES,
   ],
   references: [
     { id: 'iso-5-15', title: 'ISO/IEC 27001:2022 Annex A 5.15 Access control', url: 'https://www.iso.org/standard/27001' },
@@ -91,6 +100,7 @@ export const GAME_DATA: GameData = {
     ...WEEK2_REFERENCES,
     ...WEEK3_5_REFERENCES,
     ...NORTH_QUAY_REFERENCES,
+    ...CAMBRIAN_WATER_REFERENCES,
   ],
   scopeExplanations: [
     {
@@ -164,6 +174,7 @@ export const GAME_DATA: GameData = {
     ...WEEK3_5_SCOPES,
     ...TAFF_VALE_SCOPES,
     ...NORTH_QUAY_SCOPES,
+    ...CAMBRIAN_WATER_SCOPES,
   ],
   missions: [
     {
@@ -1471,4 +1482,5 @@ export const EVIDENCE_DATA: Evidence[] = [
   ...WEEK3_5_EVIDENCE,
   ...TAFF_VALE_EVIDENCE,
   ...NORTH_QUAY_EVIDENCE,
+  ...CAMBRIAN_WATER_EVIDENCE,
 ];

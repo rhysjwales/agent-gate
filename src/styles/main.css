@@ -3253,6 +3253,12 @@ button:disabled:active,
 
 .team-mini-grid .team-mini-box {
   padding: 0.5rem 0.6rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.team-mini-grid .team-mini-box:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
 .mini-role {
@@ -3414,7 +3420,7 @@ button:disabled:active,
   }
 }
 
-/* 4-Person Team Roster Grid (North Quay & larger teams) */
+/* 4- and 5-Person Team Roster Grid (North Quay & Cambrian Water) */
 .team-roster-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -3425,6 +3431,10 @@ button:disabled:active,
   .team-roster-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .team-roster-grid > .team-roster-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
 }
 
 .team-roster-card {
@@ -3432,6 +3442,10 @@ button:disabled:active,
   flex-direction: column;
   gap: 0.7rem;
   min-width: 0;
+}
+
+.team-roster-card-ot {
+  border-top: 3px solid var(--color-accent);
 }
 
 .roster-active-focus {

@@ -934,9 +934,9 @@ export class App {
           ]),
           el('div', { className: 'dossier-block' }, [
             el('span', { className: 'dossier-label' }, ['Playable Companies']),
-            el('span', { className: 'dossier-value' }, ['3 UK Companies Playable (5 Weeks)']),
+            el('span', { className: 'dossier-value' }, ['All 4 UK Companies Playable (5 Weeks)']),
             el('span', { className: 'dossier-sub' }, [
-              'Start at Severn Valley Logistics (8 missions, 40 cases), step up to Taff Vale Housing (10 missions, 50 cases), or tackle North Quay Payments (12 missions, 60 cases), with Cambrian Water coming soon.',
+              'Start at Severn Valley Logistics (8 missions, 40 cases), step up to Taff Vale Housing (10 missions, 50 cases), tackle North Quay Payments (12 missions, 60 cases), or defend Cambrian Water (12 missions, 70 OT & IT cases).',
             ]),
           ]),
         ]),
@@ -1013,7 +1013,7 @@ export class App {
         el('span', { className: 'console-eyebrow' }, ['Pick Your Challenge']),
         el('h1', { className: 'page-heading' }, ['Choose Your Company']),
         el('p', { className: 'briefing-text' }, [
-          'Start at Severn Valley Logistics (Starter), step up to Taff Vale Housing (Standard, 10 missions), or lead a 4-person team at FCA-regulated North Quay Payments (Hard, all 12 missions). Cambrian Water (Expert) is coming soon.',
+          'All four fictional UK companies are playable across 5 weeks: Severn Valley Logistics (Starter, 40 cases), Taff Vale Housing (Standard, 50 cases), North Quay Payments (Hard, 60 cases), and Cambrian Water (Expert, 70 OT & IT cases).',
         ]),
       ]),
 
@@ -1629,11 +1629,17 @@ export class App {
               const currentFocusDef = allFocus.find((f) => f.id === member.focusArea);
               const selectId = `focus-select-${member.id}`;
 
-              return el('section', { className: 'command-card team-roster-card' }, [
+              const isOtSpecialist = member.id === 'cw-ot' || member.department.includes('OT');
+
+              return el('section', {
+                className: `command-card team-roster-card ${isOtSpecialist ? 'team-roster-card-ot' : ''}`.trim(),
+              }, [
                 el('div', { className: 'command-card-head' }, [
                   el('div', {}, [
-                    el('span', { className: 'type-badge human' }, [
-                      `Team Member ${memberIdx + 1} of ${team.length}`,
+                    el('span', { className: `type-badge ${isOtSpecialist ? 'pattern' : 'human'}` }, [
+                      isOtSpecialist
+                        ? `OT Specialist (${memberIdx + 1} of ${team.length})`
+                        : `Team Member ${memberIdx + 1} of ${team.length}`,
                     ]),
                     el('h2', { className: 'card-heading', style: 'margin-top: 0.35rem;' }, [
                       `${member.name} - ${member.role}`,
@@ -1645,6 +1651,11 @@ export class App {
                     [member.department]
                   ),
                 ]),
+                isOtSpecialist
+                  ? el('p', { className: 'mini-sub' }, [
+                      'Specialises in SCADA, treatment-plant PLCs, OT jump-hosts, and NIS Regulations 2018 essential-service continuity.',
+                    ])
+                  : null,
                 el('div', { className: 'roster-active-focus' }, [
                   el('span', { className: 'ev-k' }, ['Active Assignment']),
                   el('strong', {}, [currentFocusDef?.label || 'Not assigned']),
@@ -2427,9 +2438,11 @@ export class App {
       (request.missionId === 1 ||
         request.missionId === 5 ||
         request.id === 'req-12-2' ||
-        request.id === 'req-12-5');
+        request.id === 'req-12-5' ||
+        request.id === 'req-cw-12-6');
     const showPimNote =
-      this.engine.hasControl('pim') && (request.missionId === 14 || request.id === 'req-12-3');
+      this.engine.hasControl('pim') &&
+      (request.missionId === 14 || request.id === 'req-12-3' || request.id === 'req-cw-12-6');
 
     return el('div', { className: 'token-inspector' }, [
       el('p', { className: 'ev-section-title', style: 'margin-bottom: 0;' }, [
