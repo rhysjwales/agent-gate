@@ -58,11 +58,15 @@ export function runCampaignSimulation(
     engine.setPolicy('admin-elevation', 'admin-jit-approved');
     engine.setPolicy('access-reviews', 'review-clean-conflicts');
     engine.setPolicy('jml-lifecycle', 'jml-hr-linked');
+    engine.setPolicy('mfa-fatigue', 'mfa-number-match');
     engine.setPolicy('passkey-rollout', 'passkey-phased-fallback');
+    engine.setPolicy('supplier-access', 'supplier-timed-scoped');
     engine.setPolicy('company-access-baseline', 'baseline-balanced-zero-trust');
     engine.buyControl('agent-permission-guardrails');
-    const member = engine.getPrimaryTeamMember();
-    if (member) engine.assignTeamFocus(member.id, 'agent-scopes');
+    const week1Focuses: FocusAreaId[] = ['agent-scopes', 'helpdesk-checks', 'ticket-triage'];
+    engine.state.team.forEach((member, idx) => {
+      engine.assignTeamFocus(member.id, week1Focuses[idx % week1Focuses.length]);
+    });
   } else {
     if (options.policies) {
       for (const [domain, choice] of Object.entries(options.policies)) {
@@ -129,7 +133,7 @@ export function runCampaignSimulation(
       } else if (strategy === 'always-deny') {
         action = 'deny';
       } else if (strategy === 'mixed-cautious') {
-        // Pick overly strict 'poor' calls on 4 cases and 'good' on 6 cases, 'best' on others -> Holding the Line
+        // Pick overly strict 'poor' calls on a handful of cases and 'good' on a few others -> Holding the Line
         const poorOpt = req.options.find((o) => o.grade === 'poor');
         const goodOpt = req.options.find((o) => o.grade === 'good');
         const bestOpt = req.options.find((o) => o.grade === 'best')!;

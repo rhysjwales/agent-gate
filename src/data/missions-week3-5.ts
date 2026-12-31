@@ -732,8 +732,8 @@ export const WEEK3_5_REQUESTS: Request[] = [
       affectedLabel: '14 admin & Finance high-risk accounts',
       department: 'Finance',
       policyDomain: 'passkey-rollout',
-      readsFlags: ['standing-admin'],
-      carryOverNote: 'Knock-on risk (carry-over): permanent always-on admin rights from Week 2 make phishing an admin or Finance SMS code far more damaging. Risk costs rise by 25%.',
+      readsFlags: ['standing-admin', 'weak-mfa'],
+      carryOverNote: 'Knock-on risk (carry-over): permanent always-on admin rights or weak push MFA from earlier weeks make phishing an admin or Finance SMS code far more damaging. Risk costs rise by 25%.',
       signInTelemetry: {
         sourceIp: '198.51.100.14 (Bristol HQ modern Windows/Mac fleet)',
         location: 'Bristol HQ',
@@ -948,8 +948,8 @@ export const WEEK3_5_REQUESTS: Request[] = [
       affectedLabel: '28 travelling delivery drivers',
       department: 'People & HR',
       policyDomain: 'passkey-rollout',
-      readsFlags: ['unchecked-helpdesk-resets'],
-      carryOverNote: 'Knock-on risk (carry-over): earlier unchecked helpdesk resets make driver accounts without strong login keys easy to hijack by phone pretext. Risk costs rise by 25%.',
+      readsFlags: ['unchecked-helpdesk-resets', 'weak-mfa'],
+      carryOverNote: 'Knock-on risk (carry-over): earlier unchecked helpdesk resets or weak MFA prompts make driver accounts without strong login keys easy to hijack. Risk costs rise by 25%.',
       signInTelemetry: {
         sourceIp: 'Various UK mobile networks (M4 & M5 delivery corridors)',
         location: 'On-road driver logins',
@@ -1164,8 +1164,8 @@ export const WEEK3_5_REQUESTS: Request[] = [
       affectedLabel: '120 staff accounts (112 enrolled, 8 remaining)',
       department: 'Executive',
       policyDomain: 'passkey-rollout',
-      readsFlags: ['standing-admin', 'unchecked-helpdesk-resets'],
-      carryOverNote: 'Knock-on risk (carry-over): earlier permanent admin or weak helpdesk reset risks mean leaving SMS downgrade open undermines your whole defence. Risk costs rise by 25%.',
+      readsFlags: ['standing-admin', 'unchecked-helpdesk-resets', 'weak-mfa'],
+      carryOverNote: 'Knock-on risk (carry-over): earlier permanent admin, weak push MFA, or helpdesk reset risks mean leaving SMS downgrade open undermines your whole defence. Risk costs rise by 25%.',
       signInTelemetry: {
         sourceIp: '198.51.100.14 (Company-wide sign-in report)',
         location: 'All Severn Valley sites',
@@ -1277,8 +1277,8 @@ export const WEEK3_5_REQUESTS: Request[] = [
       affectedLabel: '120 staff accounts (month-end sign-in rule)',
       department: 'Finance',
       policyDomain: 'company-access-baseline',
-      readsFlags: ['standing-admin', 'stale-accounts'],
-      carryOverNote: 'Knock-on risk (carry-over): open permanent admin or stale accounts from earlier weeks give overseas password-spraying attacks extra high-value targets. Risk costs rise by 25%.',
+      readsFlags: ['standing-admin', 'stale-accounts', 'weak-mfa', 'long-lived-guest'],
+      carryOverNote: 'Knock-on risk (carry-over): open permanent admin, stale accounts, weak MFA, or long-lived guest logins from earlier weeks give overseas password-spraying attacks extra high-value targets. Risk costs rise by 25%.',
       signInTelemetry: {
         sourceIp: '203.0.113.221 (Overseas data centre - legacy IMAP client)',
         location: 'Impossible travel (Bristol HQ active 4 mins ago)',
@@ -1601,8 +1601,8 @@ export const WEEK3_5_REQUESTS: Request[] = [
       affectedLabel: '120 staff accounts (helpdesk surge rule)',
       department: 'IT Operations',
       policyDomain: 'company-access-baseline',
-      readsFlags: ['unchecked-helpdesk-resets', 'stale-accounts'],
-      carryOverNote: 'Knock-on risk (carry-over): earlier unchecked helpdesk resets or dormant accounts make a surge fast-track rule a magnet for impersonation attacks. Risk costs rise by 25%.',
+      readsFlags: ['unchecked-helpdesk-resets', 'stale-accounts', 'long-lived-guest'],
+      carryOverNote: 'Knock-on risk (carry-over): earlier unchecked helpdesk resets, dormant accounts, or long-lived guest logins make a surge fast-track rule a magnet for impersonation attacks. Risk costs rise by 25%.',
       signInTelemetry: {
         sourceIp: 'Multiple UK mobile & depot connections + 2 withheld caller IDs',
         location: 'Bristol HQ + 2 unverified external callers',
@@ -1715,6 +1715,8 @@ export const WEEK3_5_REQUESTS: Request[] = [
         'unchecked-helpdesk-resets',
         'standing-admin',
         'stale-accounts',
+        'weak-mfa',
+        'long-lived-guest',
       ],
       carryOverNote: 'Knock-on risk (carry-over): any open risks carried forward from Weeks 1 to 4 make a loose final charter far more dangerous. Risk costs rise by 25%.',
       signInTelemetry: {

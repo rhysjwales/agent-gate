@@ -62,6 +62,16 @@ export const FOCUS_AREAS: FocusAreaDefinition[] = [
     targetMissionId: 7,
   },
   {
+    id: 'mfa-fatigue',
+    week: 3,
+    label: 'Sign-In Prompt Watch',
+    shortLabel: 'MFA Watch',
+    description: 'Spot repeated overnight sign-in prompts (MFA fatigue) and prepare quick password resets plus number matching.',
+    effectSummary: 'Cuts work delays by 1 on safe push-bombing rulings in Mission 8 and flags odd prompt clusters early.',
+    earlyCheckNote: 'Sam pulled the prompt burst timestamps and overseas IP locations so you can block push bombing fast.',
+    targetMissionId: 8,
+  },
+  {
     id: 'passkey-support',
     week: 4,
     label: 'Passkey Helpdesk Prep',
@@ -70,6 +80,16 @@ export const FOCUS_AREAS: FocusAreaDefinition[] = [
     effectSummary: 'Cuts work delays by 1 on phased passkey rollout rulings in Mission 9 and keeps fallback kits ready.',
     earlyCheckNote: 'Sam has spare USB login keys and plain setup guides ready for staff who need fallback options.',
     targetMissionId: 9,
+  },
+  {
+    id: 'supplier-access',
+    week: 4,
+    label: 'Contractor Access Prep',
+    shortLabel: 'Supplier Prep',
+    description: 'Check contractor end dates, internal sponsors, and named system lists before approving outside guest accounts.',
+    effectSummary: 'Cuts work delays by 1 on scoped supplier access rulings in Mission 10 and flags missing expiry dates early.',
+    earlyCheckNote: 'Sam checked the contract end date and named internal sponsor so you can scope guest access cleanly.',
+    targetMissionId: 10,
   },
   {
     id: 'policy-triage',
@@ -137,6 +157,7 @@ export const CAMPAIGN_MAP_CATALOGUE: CampaignMapMission[] = [
     week: 3,
     title: 'Sign-In Prompt Spam',
     shortGoal: 'Stop attackers spamming two-step sign-in (MFA) pop-ups on staff phones.',
+    playableMissionId: 8,
   },
   {
     planNumber: 9,
@@ -150,6 +171,7 @@ export const CAMPAIGN_MAP_CATALOGUE: CampaignMapMission[] = [
     week: 4,
     title: 'Temporary Supplier Access',
     shortGoal: 'Give outside suppliers guest access that switches off on time.',
+    playableMissionId: 10,
   },
   {
     planNumber: 11,
@@ -234,24 +256,22 @@ export const COMPANY_PACKS: CompanyPack[] = [
     startBudget: 6,
     startMeters: { risk: 22, friction: 12, trust: 48 },
     missionIds: [1, 2, 3, 4, 6, 7, 8, 9, 10, 12],
-    decisionCount: 52,
+    decisionCount: 50,
     carryOverMultiplier: 1.35,
-    carryOverLabel: 'Standard carry-over impact',
+    carryOverLabel: 'Standard (earlier mistakes add 35% more risk later)',
     boardStrictness: 'standard',
     boardStrictnessLabel: 'Standard',
     trustedLeadBar: { risk: 35, friction: 40, trust: 65 },
     oversight: 'Tenant personal data under UK GDPR, board and auditor reviews',
     legacyTech: 'Old housing system, many contractors and suppliers',
     threatLevel: 'Phishing, supplier fraud, helpdesk impersonation',
-    unlockAfter: 'severn-valley-logistics',
-    playable: false,
-    shortDescription: 'A medium-sized housing group with 600 staff, personal resident data, and lots of outside contractors.',
-    comingSoonNote: 'Coming in Stage 2: adds MFA fatigue and contractor supplier access across 10 missions.',
+    playable: true,
+    shortDescription: 'A regional housing association with 600 staff, UK GDPR tenant personal data, 2 team members, and many outside repairs contractors.',
     reskin: {
       companyShort: 'TVH',
-      domain: 'taffvale.example',
-      hq: 'Cardiff Office',
-      opsTag: 'TVH-CMD',
+      domain: 'tvh.example',
+      hq: 'Cardiff HQ',
+      opsTag: 'Taff Vale',
     },
   },
   {
@@ -395,4 +415,13 @@ export function getCampaignMapForCompany(company: CompanyPack): CampaignMapMissi
   return company.missionIds
     .map((num) => CAMPAIGN_MAP_CATALOGUE.find((m) => m.planNumber === num))
     .filter((m): m is CampaignMapMission => Boolean(m));
+}
+
+export function getFocusAreasForCompany(company: CompanyPack): FocusAreaDefinition[] {
+  const playableIds = new Set(
+    getCampaignMapForCompany(company)
+      .map((m) => m.playableMissionId)
+      .filter((id): id is number => id !== undefined)
+  );
+  return FOCUS_AREAS.filter((f) => playableIds.has(f.targetMissionId));
 }

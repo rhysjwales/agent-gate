@@ -41,7 +41,9 @@ export type PolicyDomainId =
   | 'admin-elevation'
   | 'access-reviews'
   | 'jml-lifecycle'
+  | 'mfa-fatigue'
   | 'passkey-rollout'
+  | 'supplier-access'
   | 'company-access-baseline';
 
 export type CarryOverFlagId =
@@ -49,7 +51,9 @@ export type CarryOverFlagId =
   | 'agent-payment-rights'
   | 'unchecked-helpdesk-resets'
   | 'standing-admin'
-  | 'stale-accounts';
+  | 'stale-accounts'
+  | 'weak-mfa'
+  | 'long-lived-guest';
 
 export type ControlId =
   | 'pim'
@@ -67,7 +71,9 @@ export type FocusAreaId =
   | 'jit-admin'
   | 'access-cleanup'
   | 'hr-sync'
+  | 'mfa-fatigue'
   | 'passkey-support'
+  | 'supplier-access'
   | 'policy-triage';
 
 export type CompanyPackId =

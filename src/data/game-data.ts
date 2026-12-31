@@ -23,6 +23,14 @@ import {
   WEEK3_5_REQUESTS,
   WEEK3_5_SCOPES,
 } from './missions-week3-5';
+import {
+  TAFF_VALE_EVIDENCE,
+  TAFF_VALE_IDENTITIES,
+  TAFF_VALE_MISSIONS,
+  TAFF_VALE_POLICIES,
+  TAFF_VALE_REQUESTS,
+  TAFF_VALE_SCOPES,
+} from './missions-taff-vale';
 
 export const GAME_DATA: GameData = {
   identities: [
@@ -39,6 +47,7 @@ export const GAME_DATA: GameData = {
     ...WEEK1_EXTRA_IDENTITIES,
     ...WEEK2_IDENTITIES,
     ...WEEK3_5_IDENTITIES,
+    ...TAFF_VALE_IDENTITIES,
   ],
   policies: [
     {
@@ -58,6 +67,7 @@ export const GAME_DATA: GameData = {
     },
     ...WEEK2_POLICIES,
     ...WEEK3_5_POLICIES,
+    ...TAFF_VALE_POLICIES,
   ],
   references: [
     { id: 'iso-5-15', title: 'ISO/IEC 27001:2022 Annex A 5.15 Access control', url: 'https://www.iso.org/standard/27001' },
@@ -140,6 +150,7 @@ export const GAME_DATA: GameData = {
     ...WEEK1_EXTRA_SCOPES,
     ...WEEK2_SCOPES,
     ...WEEK3_5_SCOPES,
+    ...TAFF_VALE_SCOPES,
   ],
   missions: [
     {
@@ -192,6 +203,7 @@ export const GAME_DATA: GameData = {
     },
     ...WEEK2_MISSIONS,
     ...WEEK3_5_MISSIONS,
+    ...TAFF_VALE_MISSIONS,
   ],
   requests: [
     // =========================================================================
@@ -1205,6 +1217,7 @@ export const GAME_DATA: GameData = {
     ...WEEK1_EXTRA_REQUESTS.filter((r) => r.missionId === 4),
     ...WEEK2_REQUESTS,
     ...WEEK3_5_REQUESTS,
+    ...TAFF_VALE_REQUESTS,
   ],
 };
 
@@ -1441,4 +1454,5 @@ export const EVIDENCE_DATA: Evidence[] = [
   ...WEEK1_EXTRA_EVIDENCE,
   ...WEEK2_EVIDENCE,
   ...WEEK3_5_EVIDENCE,
+  ...TAFF_VALE_EVIDENCE,
 ];

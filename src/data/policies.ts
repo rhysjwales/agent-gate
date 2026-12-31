@@ -1,4 +1,5 @@
-import { CarryOverFlagId, CarryOverFlagMeta, PolicyDecisionArea } from './types';
+import { CarryOverFlagId, CarryOverFlagMeta, CompanyPack, PolicyDecisionArea } from './types';
+import { getCampaignMapForCompany } from './companies';
 
 export const POLICY_DECISION_AREAS: PolicyDecisionArea[] = [
   {
@@ -290,6 +291,54 @@ export const POLICY_DECISION_AREAS: PolicyDecisionArea[] = [
     ],
   },
   {
+    id: 'mfa-fatigue',
+    week: 3,
+    title: 'Sign-In Prompt Spam (MFA) Rules',
+    summary: 'Set how staff and the helpdesk respond to repeated two-step sign-in (MFA) pop-ups and prompt bombing.',
+    affectedIdentities: 600,
+    affectedLabel: '600 staff sign-in accounts',
+    targetMissionId: 8,
+    options: [
+      {
+        id: 'mfa-number-match',
+        title: 'Number Matching & Reset Stolen Logins',
+        ruleText: 'Switch all staff to number matching with app and location context, block prompt floods, and reset stolen passwords immediately.',
+        grade: 'best',
+        routineSummary: 'Stopped 6 overnight push-bombing attempts across 600 accounts without locking out field teams.',
+        meterEffect: { risk: -2, friction: 0, trust: 2 },
+        escalationEffectNote: 'Your number-matching rule shielded all 600 staff from blind push-bombing taps.',
+      },
+      {
+        id: 'mfa-rate-limit',
+        title: 'Limit Prompts & Warn Staff',
+        ruleText: 'Cap sign-in notifications per hour and remind staff to ignore unexpected pop-ups while keeping one-tap prompts.',
+        grade: 'good',
+        routineSummary: 'Reduced alert noise across 600 accounts, though blind one-tap prompts remained open to lucky taps.',
+        meterEffect: { risk: 1, friction: 1, trust: 1 },
+        escalationEffectNote: 'Your rate-limit rule cut prompt spam, though number matching would close blind taps completely.',
+      },
+      {
+        id: 'mfa-allow-push',
+        title: 'Keep One-Tap Push & Allow MFA Pauses',
+        ruleText: 'Leave blind one-tap Approve prompts active and let the service desk pause MFA for 24 hours when staff complain of pop-ups.',
+        grade: 'fail',
+        routineSummary: 'Left 600 accounts wide open to push bombing and exposed accounts whose passwords were already stolen.',
+        meterEffect: { risk: 6, friction: -1, trust: -4 },
+        escalationEffectNote: 'Your weak MFA rule encouraged push-bombing attacks across 600 staff.',
+        setsFlag: 'weak-mfa',
+      },
+      {
+        id: 'mfa-block-mobile',
+        title: 'Block All Mobile Sign-Ins',
+        ruleText: 'Switch off mobile access across the company whenever prompt spam alerts appear.',
+        grade: 'poor',
+        routineSummary: 'Stopped phone prompts across 600 accounts but left community housing and repairs staff locked out on visits.',
+        meterEffect: { risk: -2, friction: 6, trust: -3 },
+        escalationEffectNote: 'Your blanket mobile ban disrupted estate visits and home repairs.',
+      },
+    ],
+  },
+  {
     id: 'passkey-rollout',
     week: 4,
     title: 'Device Login Key (Passkey) Rules',
@@ -334,6 +383,54 @@ export const POLICY_DECISION_AREAS: PolicyDecisionArea[] = [
         routineSummary: 'Locked out warehouse tablets and delivery drivers across 120 accounts on morning shift.',
         meterEffect: { risk: -2, friction: 6, trust: -3 },
         escalationEffectNote: 'Your overnight cutover caused major delivery delays across depots.',
+      },
+    ],
+  },
+  {
+    id: 'supplier-access',
+    week: 4,
+    title: 'Contractor & Supplier Guest Access Rules',
+    summary: 'Set how maintenance contractors, auditors, and outside suppliers receive temporary guest accounts.',
+    affectedIdentities: 45,
+    affectedLabel: '45 contractor & supplier guest accounts',
+    targetMissionId: 10,
+    options: [
+      {
+        id: 'supplier-timed-scoped',
+        title: 'Named System, Sponsor & Auto-Expiry',
+        ruleText: 'Issue named guest accounts locked strictly to required job portals, linked to a named internal sponsor, with automatic expiry on the contract end date.',
+        grade: 'best',
+        routineSummary: 'Onboarded 4 regional contractors cleanly across 45 guest accounts with zero expired logins left open.',
+        meterEffect: { risk: -2, friction: 0, trust: 2 },
+        escalationEffectNote: 'Your scoped auto-expiry rule kept tenant personal data sealed from outside contractors.',
+      },
+      {
+        id: 'supplier-annual-review',
+        title: 'Scoped Access With Annual Check',
+        ruleText: 'Limit contractors to named systems and review all outside guest accounts manually once a year.',
+        grade: 'good',
+        routineSummary: 'Protected tenant databases across 45 guest accounts, though short-term contractors lingered between yearly checks.',
+        meterEffect: { risk: 1, friction: 1, trust: 1 },
+        escalationEffectNote: 'Your annual review kept scope tight, with short-term guest accounts staying active longer than needed.',
+      },
+      {
+        id: 'supplier-permanent-open',
+        title: 'Permanent Open Contractor Accounts',
+        ruleText: 'Give regular maintenance suppliers permanent guest access across repairs and housing databases so contracts never wait.',
+        grade: 'fail',
+        routineSummary: 'Left permanent wide guest accounts open across 45 supplier logins, alarming UK GDPR auditors.',
+        meterEffect: { risk: 6, friction: -1, trust: -4 },
+        escalationEffectNote: 'Your permanent-guest rule exposed tenant personal data to ended contracts.',
+        setsFlag: 'long-lived-guest',
+      },
+      {
+        id: 'supplier-ban-guests',
+        title: 'Ban All Outside Guest Accounts',
+        ruleText: 'Refuse all contractor portal access and require internal staff to re-type every supplier job by hand.',
+        grade: 'poor',
+        routineSummary: 'Removed guest accounts across 45 supplier logins but created a severe home repairs backlog.',
+        meterEffect: { risk: -2, friction: 6, trust: -3 },
+        escalationEffectNote: 'Your blanket supplier ban stalled boiler checks and estate maintenance.',
       },
     ],
   },
@@ -417,7 +514,28 @@ export const CARRY_OVER_FLAG_META: Record<CarryOverFlagId, CarryOverFlagMeta> = 
     boardSummary: 'Dormant temp accounts, old vendor logins, or leftover mover roles are still live in company systems.',
     detail: 'Leftover accounts give attackers quiet ways back in, making Week 4 and Week 5 mistakes 25% riskier. Buy Auto Access Checks to clear this risk.',
   },
+  'weak-mfa': {
+    id: 'weak-mfa',
+    title: 'Weak Two-Step Sign-In (Push Bombing Exposure)',
+    boardSummary: 'Blind one-tap sign-in prompts or paused two-step sign-in (MFA) left staff open to prompt-spam attacks.',
+    detail: 'Approving push-bombing prompts or pausing MFA makes Week 4 passkey rollout and Week 5 sign-in attacks cost more risk. Buy Device Login Keys (Passkeys) to clear this risk.',
+  },
+  'long-lived-guest': {
+    id: 'long-lived-guest',
+    title: 'Permanent & Over-Wide Supplier Guest Logins',
+    boardSummary: 'Outside contractors still hold permanent or overly broad guest accounts with access beyond their contract dates.',
+    detail: 'Long-lived guest accounts expose tenant data and raise Week 5 Policy Forge Finale risk. Buy Auto Access Checks to clear this risk.',
+  },
 };
+
+export function getPolicyAreasForCompany(company: CompanyPack): PolicyDecisionArea[] {
+  const playableIds = new Set(
+    getCampaignMapForCompany(company)
+      .map((m) => m.playableMissionId)
+      .filter((id): id is number => id !== undefined)
+  );
+  return POLICY_DECISION_AREAS.filter((p) => playableIds.has(p.targetMissionId));
+}
 
 export function getPolicyArea(id: PolicyDecisionArea['id']): PolicyDecisionArea | undefined {
   return POLICY_DECISION_AREAS.find((p) => p.id === id);

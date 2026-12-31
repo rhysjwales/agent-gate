@@ -17,18 +17,25 @@ import {
 } from '../engine/state';
 import { runCampaignSimulation, runSeededBatchSimulation } from '../engine/simulation';
 import { GAME_DATA, EVIDENCE_DATA } from '../data/game-data';
-import { COMPANY_PACKS, FOCUS_AREAS, getCampaignMapForCompany, getCompanyPack } from '../data/companies';
+import {
+  COMPANY_PACKS,
+  FOCUS_AREAS,
+  getCampaignMapForCompany,
+  getCompanyPack,
+  getFocusAreasForCompany,
+} from '../data/companies';
 import { CONTROLS_CATALOGUE } from '../data/controls';
-import { POLICY_DECISION_AREAS } from '../data/policies';
-import { ActionType } from '../data/types';
+import { POLICY_DECISION_AREAS, getPolicyAreasForCompany } from '../data/policies';
+import { ActionType, CompanyPackId } from '../data/types';
 
 function playFullCampaign(
   engine: GameEngine,
   pickAction: (reqId: string) => ActionType,
   checkEvidence = true,
-  pickCorrectReason = true
+  pickCorrectReason = true,
+  companyId: CompanyPackId = 'severn-valley-logistics'
 ) {
-  engine.startCampaign('severn-valley-logistics');
+  engine.startCampaign(companyId);
 
   let guard = 0;
   while (
@@ -212,19 +219,30 @@ describe('Agent Gate Game Engine (Core)', () => {
     expect(ending.title).toBe('Too Open');
   });
 
-  it('varies best button positions across all 40 requests and recruiter mode with zero adjacent repeats', () => {
-    expect(GAME_DATA.requests).toHaveLength(40);
-    const bestIndices = GAME_DATA.requests.map((req) =>
+  it('varies best button positions across all 40 SVL requests (and all 50 total) and recruiter mode with zero adjacent repeats', () => {
+    expect(GAME_DATA.requests).toHaveLength(50);
+    const svlMissionIds = new Set([1, 2, 4, 14, 6, 7, 9, 12]);
+    const svlRequests = GAME_DATA.requests.filter((r) => svlMissionIds.has(r.missionId));
+    expect(svlRequests).toHaveLength(40);
+
+    const svlBestIndices = svlRequests.map((req) =>
       req.options.findIndex((o) => o.grade === 'best')
     );
 
-    expect(new Set(bestIndices)).toEqual(new Set([0, 1, 2, 3]));
+    expect(new Set(svlBestIndices)).toEqual(new Set([0, 1, 2, 3]));
     const indexCounts = [0, 0, 0, 0];
-    for (const idx of bestIndices) indexCounts[idx]++;
+    for (const idx of svlBestIndices) indexCounts[idx]++;
     expect(indexCounts).toEqual([10, 10, 10, 10]);
 
-    for (let i = 1; i < bestIndices.length; i++) {
-      expect(bestIndices[i]).not.toBe(bestIndices[i - 1]);
+    for (let i = 1; i < svlBestIndices.length; i++) {
+      expect(svlBestIndices[i]).not.toBe(svlBestIndices[i - 1]);
+    }
+
+    const allBestIndices = GAME_DATA.requests.map((req) =>
+      req.options.findIndex((o) => o.grade === 'best')
+    );
+    for (let i = 1; i < allBestIndices.length; i++) {
+      expect(allBestIndices[i]).not.toBe(allBestIndices[i - 1]);
     }
 
     const recruiterIndices = RECRUITER_MISSION.requestIds.map((id) => {
@@ -399,11 +417,22 @@ describe('Stage 1: Company Packs & Campaign Map', () => {
     expect(svl.boardStrictness).toBe('lenient');
     expect(svl.missionIds).toEqual([1, 2, 3, 4, 6, 7, 9, 12]);
 
+    const tvh = getCompanyPack('taff-vale-housing');
+    expect(tvh.playable).toBe(true);
+    expect(tvh.startBudget).toBe(6);
+    expect(tvh.team).toHaveLength(2);
+    expect(tvh.trustedLeadBar).toEqual({ risk: 35, friction: 40, trust: 65 });
+    expect(tvh.carryOverMultiplier).toBe(1.35);
+    expect(tvh.boardStrictness).toBe('standard');
+    expect(tvh.missionIds).toEqual([1, 2, 3, 4, 6, 7, 8, 9, 10, 12]);
+    expect(tvh.decisionCount).toBe(50);
+
     const locked = COMPANY_PACKS.filter((c) => !c.playable);
-    expect(locked).toHaveLength(3);
+    expect(locked).toHaveLength(2);
+    expect(locked.map((c) => c.id)).toEqual(['north-quay-payments', 'cambrian-water']);
 
     const engine = new GameEngine();
-    expect(engine.selectCompany('taff-vale-housing')).toBe(false);
+    expect(engine.selectCompany('taff-vale-housing')).toBe(true);
     expect(engine.selectCompany('north-quay-payments')).toBe(false);
     expect(engine.selectCompany('cambrian-water')).toBe(false);
     expect(engine.selectCompany('severn-valley-logistics')).toBe(true);
@@ -546,9 +575,13 @@ describe('Stage 1: Budget, Controls & Team Assignments', () => {
 });
 
 describe('Stage 1: Policy Board, Carry-Over Flags & Board Meetings', () => {
-  it('applies policy choices once per domain with identity reach and logs outcomes across all 8 domains', () => {
-    expect(POLICY_DECISION_AREAS).toHaveLength(8);
-    expect(FOCUS_AREAS).toHaveLength(8);
+  it('applies policy choices once per domain with identity reach and logs outcomes across SVL (8) and TVH (10) domains', () => {
+    expect(POLICY_DECISION_AREAS).toHaveLength(10);
+    expect(FOCUS_AREAS).toHaveLength(10);
+    expect(getPolicyAreasForCompany(getCompanyPack('severn-valley-logistics'))).toHaveLength(8);
+    expect(getFocusAreasForCompany(getCompanyPack('severn-valley-logistics'))).toHaveLength(8);
+    expect(getPolicyAreasForCompany(getCompanyPack('taff-vale-housing'))).toHaveLength(10);
+    expect(getFocusAreasForCompany(getCompanyPack('taff-vale-housing'))).toHaveLength(10);
     for (const area of POLICY_DECISION_AREAS) {
       expect(area.options.length).toBeGreaterThanOrEqual(4);
     }
@@ -769,6 +802,8 @@ describe('Full 5-Week Campaign: Deterministic Balance Simulation & Integrity (Se
       'src/data/missions-week1-extra.ts',
       'src/data/missions-week2.ts',
       'src/data/missions-week3-5.ts',
+      'src/data/missions-taff-vale.ts',
+      'src/engine/reskin.ts',
       'src/engine/state.ts',
       'src/engine/simulation.ts',
       'src/ui/app.ts',
@@ -776,6 +811,294 @@ describe('Full 5-Week Campaign: Deterministic Balance Simulation & Integrity (Se
     for (const relPath of sourceFiles) {
       const text = fsMod.readFileSync(new URL(`../../${relPath}`, import.meta.url), 'utf-8');
       expect(text, `Found em/en dash in ${relPath}`).not.toMatch(/[\u2013\u2014]/);
+    }
+  });
+});
+
+describe('Checkpoint 2: Taff Vale Housing (10 Missions, 50 Cases, Standard Difficulty)', () => {
+  it('builds the full 10-mission campaign map for Taff Vale Housing with all 10 missions playable', () => {
+    const tvh = getCompanyPack('taff-vale-housing');
+    const map = getCampaignMapForCompany(tvh);
+    expect(map).toHaveLength(10);
+    expect(map.filter((m) => m.playableMissionId !== undefined)).toHaveLength(10);
+    expect(map.map((m) => m.planNumber)).toEqual([1, 2, 3, 4, 6, 7, 8, 9, 10, 12]);
+  });
+
+  it('completes a full 10-mission, 5-week, 4-board-check-in Taff Vale playthrough across all key endings', () => {
+    // 1. Best play -> Trusted Lead with 5000/5000 (100% score)
+    const engine = new GameEngine();
+    playFullCampaign(
+      engine,
+      (reqId) => {
+        const req = GAME_DATA.requests.find((r) => r.id === reqId)!;
+        return req.options.find((o) => o.grade === 'best')!.action;
+      },
+      true,
+      true,
+      'taff-vale-housing'
+    );
+
+    expect(engine.state.screen).toBe('report');
+    expect(engine.state.decisions).toHaveLength(50);
+    expect(engine.state.completedMissionIds).toHaveLength(10);
+    expect(engine.state.boardMeetings).toHaveLength(4);
+    expect(engine.state.boardMeetings.map((b) => b.week)).toEqual([1, 2, 3, 4]);
+    expect(engine.state.currentWeek).toBe(5);
+    expect(engine.state.score).toBe(5000);
+    expect(engine.getMaxPossibleScore()).toBe(5000);
+    expect(engine.state.meters.risk).toBeLessThanOrEqual(35);
+    expect(engine.state.meters.friction).toBeLessThanOrEqual(40);
+    expect(engine.state.meters.trust).toBeGreaterThanOrEqual(65);
+    expect(engine.getEnding().id).toBe('trusted-lead');
+    expect(engine.getEarnedSkills().length).toBeGreaterThanOrEqual(10);
+
+    // 2. Best with proactive lead setup (10 policies, controls, 2 team members) -> Trusted Lead
+    const leadBest = runCampaignSimulation('best-with-lead-setup', {
+      companyId: 'taff-vale-housing',
+    });
+    expect(leadBest.endingId).toBe('trusted-lead');
+    expect(leadBest.decisionsCount).toBe(50);
+    expect(leadBest.boardMeetingsCount).toBe(4);
+    expect(leadBest.score).toBe(5000);
+    expect(leadBest.controlsBought.length).toBeGreaterThanOrEqual(6);
+
+    // 3. Always allow -> Breach
+    const allowRes = runCampaignSimulation('always-allow', {
+      companyId: 'taff-vale-housing',
+    });
+    expect(allowRes.decisionsCount).toBe(50);
+    expect(allowRes.breachOccurred).toBe(true);
+    expect(allowRes.endingId).toBe('breach');
+
+    // 4. Always deny -> Locked Down
+    const denyRes = runCampaignSimulation('always-deny', {
+      companyId: 'taff-vale-housing',
+    });
+    expect(denyRes.decisionsCount).toBe(50);
+    expect(denyRes.meters.friction).toBeGreaterThanOrEqual(65);
+    expect(denyRes.endingId).toBe('locked-down');
+
+    // 5. Mixed runs -> pass without breach (Holding the Line or Trusted Lead)
+    const cautious = runCampaignSimulation('mixed-cautious', {
+      companyId: 'taff-vale-housing',
+    });
+    expect(cautious.decisionsCount).toBe(50);
+    expect(cautious.breachOccurred).toBe(false);
+    expect(['holding-the-line', 'trusted-lead']).toContain(cautious.endingId);
+
+    const recovery = runCampaignSimulation('mixed-recovery', {
+      companyId: 'taff-vale-housing',
+    });
+    expect(recovery.decisionsCount).toBe(50);
+    expect(recovery.breachOccurred).toBe(false);
+    expect(['holding-the-line', 'trusted-lead']).toContain(recovery.endingId);
+
+    // 6. Seeded random batch simulation produces varied endings cleanly
+    const tally = runSeededBatchSimulation(100, 'taff-vale-housing');
+    expect(Object.values(tally).reduce((a, b) => a + b, 0)).toBe(100);
+    expect(tally['holding-the-line'] + tally['too-open'] + tally['breach']).toBeGreaterThan(0);
+  });
+
+  it('supports independent 2-person team assignments and effects for Taff Vale Housing', () => {
+    const engine = new GameEngine();
+    engine.startCampaign('taff-vale-housing');
+    expect(engine.state.team).toHaveLength(2);
+    const [owen, nadia] = engine.state.team;
+    expect(owen.name).toBe('Owen Pritchard');
+    expect(nadia.name).toBe('Nadia Khan');
+
+    // Assign Owen to Mission 2 (ticket-triage) and Nadia to Mission 3 (helpdesk-checks)
+    expect(engine.assignTeamFocus(owen.id, 'ticket-triage')).toBe(true);
+    expect(engine.assignTeamFocus(nadia.id, 'helpdesk-checks')).toBe(true);
+
+    // Mission 2 benefits from Owen's focus (req-2-1 time-limited normally +2 friction -> +1)
+    engine.state.currentMissionId = 2;
+    engine.state.currentRequestIndex = 0;
+    engine.state.screen = 'desk';
+    engine.makeDecision('time-limited');
+    expect(engine.state.lastDecision!.metersDelta.friction).toBe(1);
+    expect(engine.state.lastDecision!.modifierNotes.some((n) => n.includes('Owen Pritchard'))).toBe(
+      true
+    );
+
+    // Mission 3 (id 4) benefits from Nadia's focus (req-4-1 narrow normally +2 friction -> +1)
+    engine.state.currentMissionId = 4;
+    engine.state.currentRequestIndex = 0;
+    engine.state.screen = 'desk';
+    engine.resetRequestState();
+    engine.makeDecision('narrow');
+    expect(engine.state.lastDecision!.metersDelta.friction).toBe(1);
+    expect(engine.state.lastDecision!.modifierNotes.some((n) => n.includes('Nadia Khan'))).toBe(
+      true
+    );
+
+    // Assigning BOTH team members to Mission 4 reduces friction by 2 (req-4-1 narrow +2 -> 0)
+    expect(engine.assignTeamFocus(owen.id, 'helpdesk-checks')).toBe(true);
+    engine.state.currentMissionId = 4;
+    engine.state.currentRequestIndex = 0;
+    engine.state.screen = 'desk';
+    engine.resetRequestState();
+    engine.makeDecision('narrow');
+    expect(engine.state.lastDecision!.metersDelta.friction).toBe(0);
+    expect(
+      engine.state.lastDecision!.modifierNotes.some(
+        (n) => n.includes('Owen Pritchard') && n.includes('Nadia Khan')
+      )
+    ).toBe(true);
+
+    // Advancing to Week 3 distributes Owen and Nadia across Missions 7 and 8
+    engine.state.completedMissionIds = [1, 2, 4, 14, 6];
+    engine.advanceToNextWeek();
+    expect(engine.state.currentWeek).toBe(3);
+    expect(new Set(engine.state.team.map((m) => m.focusArea))).toEqual(
+      new Set(['hr-sync', 'mfa-fatigue'])
+    );
+  });
+
+  it('reskins all Taff Vale Housing missions, requests, evidence, policies, and reports with zero leftover SVL strings', () => {
+    const engine = new GameEngine();
+    playFullCampaign(
+      engine,
+      (reqId) => {
+        const req = GAME_DATA.requests.find((r) => r.id === reqId)!;
+        return req.options.find((o) => o.grade === 'best')!.action;
+      },
+      true,
+      true,
+      'taff-vale-housing'
+    );
+
+    const forbidden = [/Severn Valley/i, /svl\.example/i, /\bBristol\b/i, /\bSam Patel\b/];
+
+    const missions = engine.getPlayableMissionsForCompany();
+    expect(missions).toHaveLength(10);
+
+    let sawTvhDomain = false;
+    let sawTaffValeName = false;
+
+    for (const m of missions) {
+      const mText = JSON.stringify(m);
+      for (const rx of forbidden) {
+        expect(mText, `Leftover ${rx} in mission ${m.id}`).not.toMatch(rx);
+      }
+      for (const reqId of m.requestIds) {
+        const req = engine.getRequestById(reqId)!;
+        const rText = JSON.stringify(req);
+        if (rText.includes('tvh.example')) sawTvhDomain = true;
+        if (rText.includes('Taff Vale')) sawTaffValeName = true;
+        for (const rx of forbidden) {
+          expect(rText, `Leftover ${rx} in request ${reqId}`).not.toMatch(rx);
+        }
+        for (const ev of engine.getEvidenceForRequest(req)) {
+          const eText = JSON.stringify(ev);
+          if (eText.includes('tvh.example')) sawTvhDomain = true;
+          for (const rx of forbidden) {
+            expect(eText, `Leftover ${rx} in evidence ${ev.id}`).not.toMatch(rx);
+          }
+        }
+      }
+    }
+
+    for (const area of engine.getPolicyAreas()) {
+      const aText = JSON.stringify(area);
+      for (const rx of forbidden) {
+        expect(aText, `Leftover ${rx} in policy area ${area.id}`).not.toMatch(rx);
+      }
+    }
+
+    for (const focus of engine.getFocusAreas('Owen Pritchard')) {
+      const fText = JSON.stringify(focus);
+      for (const rx of forbidden) {
+        expect(fText, `Leftover ${rx} in focus area ${focus.id}`).not.toMatch(rx);
+      }
+    }
+
+    const md = engine.generateMarkdownReport();
+    expect(md).toContain('Taff Vale Housing');
+    for (const rx of forbidden) {
+      expect(md, `Leftover ${rx} in Markdown report`).not.toMatch(rx);
+    }
+
+    expect(sawTvhDomain).toBe(true);
+    expect(sawTaffValeName).toBe(true);
+  });
+
+  it('triggers weak-mfa in Mission 8 and long-lived-guest in Mission 10 and amplifies later risk at 1.35x', () => {
+    const engine = new GameEngine();
+    engine.startCampaign('taff-vale-housing');
+
+    // Mission 8 (req-8-1): Allow push-bombing prompt -> sets weak-mfa
+    engine.state.currentMissionId = 8;
+    engine.state.currentRequestIndex = 0;
+    engine.state.screen = 'desk';
+    engine.makeDecision('allow');
+    engine.pickReason(2);
+    expect(engine.state.carryOverFlags).toContain('weak-mfa');
+
+    // Week 4 Mission 9 (req-9-1) reads weak-mfa: base allow risk +8 * 1.35 = 10.8 -> 11
+    engine.state.currentMissionId = 9;
+    engine.state.currentRequestIndex = 0;
+    engine.state.screen = 'desk';
+    engine.resetRequestState();
+    engine.makeDecision('allow');
+    expect(engine.state.lastDecision!.carryOverAffected).toBe(true);
+    expect(engine.state.lastDecision!.metersDelta.risk).toBe(11);
+
+    // Buying passkeys-admins clears weak-mfa
+    expect(engine.buyControl('passkeys-admins').ok).toBe(true);
+    expect(engine.state.carryOverFlags).not.toContain('weak-mfa');
+
+    // Fresh engine without passkeys-admins so we verify raw 1.35x long-lived-guest risk amplification
+    const engine2 = new GameEngine();
+    engine2.startCampaign('taff-vale-housing');
+
+    // Mission 10 (req-10-1): Allow permanent wide guest -> sets long-lived-guest
+    engine2.state.currentMissionId = 10;
+    engine2.state.currentRequestIndex = 0;
+    engine2.state.screen = 'desk';
+    engine2.makeDecision('allow');
+    engine2.pickReason(1);
+    expect(engine2.state.carryOverFlags).toContain('long-lived-guest');
+
+    // Week 5 Mission 12 (req-12-4) reads long-lived-guest: base allow risk +9 * 1.35 = 12.15 -> 12
+    engine2.state.currentMissionId = 12;
+    engine2.state.currentRequestIndex = 3;
+    engine2.state.screen = 'desk';
+    engine2.resetRequestState();
+    engine2.makeDecision('allow');
+    expect(engine2.state.lastDecision!.carryOverAffected).toBe(true);
+    expect(engine2.state.lastDecision!.metersDelta.risk).toBe(12);
+
+    // Buying access-review-automation clears long-lived-guest
+    expect(engine2.buyControl('access-review-automation').ok).toBe(true);
+    expect(engine2.state.carryOverFlags).not.toContain('long-lived-guest');
+  });
+
+  it('spreads best button positions across Missions 8 and 10 and Taff Vale playthrough order with zero adjacent repeats', () => {
+    const m8Reqs = GAME_DATA.requests.filter((r) => r.missionId === 8);
+    const m10Reqs = GAME_DATA.requests.filter((r) => r.missionId === 10);
+    expect(m8Reqs).toHaveLength(5);
+    expect(m10Reqs).toHaveLength(5);
+
+    const newIndices = [...m8Reqs, ...m10Reqs].map((r) =>
+      r.options.findIndex((o) => o.grade === 'best')
+    );
+    expect(new Set(newIndices)).toEqual(new Set([0, 1, 2, 3]));
+    for (let i = 1; i < newIndices.length; i++) {
+      expect(newIndices[i]).not.toBe(newIndices[i - 1]);
+    }
+
+    // Check full 50-request Taff Vale playthrough sequence for zero adjacent repeats
+    const engine = new GameEngine();
+    engine.startCampaign('taff-vale-housing');
+    const orderedIds = engine.getPlayableMissionsForCompany().flatMap((m) => m.requestIds);
+    expect(orderedIds).toHaveLength(50);
+    const orderedBest = orderedIds.map((id) => {
+      const req = GAME_DATA.requests.find((r) => r.id === id)!;
+      return req.options.findIndex((o) => o.grade === 'best');
+    });
+    for (let i = 1; i < orderedBest.length; i++) {
+      expect(orderedBest[i]).not.toBe(orderedBest[i - 1]);
     }
   });
 });

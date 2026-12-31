@@ -1,24 +1,49 @@
 import {
   ActionType,
   CarryOverFlagId,
+  CarryOverFlagMeta,
   CompanyPack,
   CompanyPackId,
   ControlId,
   DecisionGrade,
   DecisionOption,
   DepartmentId,
+  Evidence,
+  FocusAreaDefinition,
   FocusAreaId,
+  Identity,
   MeterChanges,
   MetersState,
   Mission,
+  Policy,
+  PolicyChoiceOption,
+  PolicyDecisionArea,
   PolicyDomainId,
   Request,
+  ScopeExplanation,
   TeamMember,
 } from '../data/types';
-import { GAME_DATA } from '../data/game-data';
-import { FOCUS_AREAS, getCompanyPack } from '../data/companies';
+import { EVIDENCE_DATA, GAME_DATA } from '../data/game-data';
+import { FOCUS_AREAS, getCompanyPack, getFocusAreasForCompany } from '../data/companies';
 import { getControlById } from '../data/controls';
-import { CARRY_OVER_FLAG_META, getPolicyArea, getPolicyChoice } from '../data/policies';
+import {
+  CARRY_OVER_FLAG_META,
+  getPolicyArea,
+  getPolicyAreasForCompany,
+  getPolicyChoice,
+} from '../data/policies';
+import {
+  reskinCarryOverMeta,
+  reskinEvidence,
+  reskinFocusArea,
+  reskinIdentity,
+  reskinMission,
+  reskinPolicy,
+  reskinPolicyArea,
+  reskinRequest,
+  reskinScopeExplanation,
+  reskinText,
+} from './reskin';
 
 export type { MetersState };
 
@@ -189,33 +214,45 @@ const EXTRA_IDENTITY_NAMES: Record<string, string> = {
   'helpdesk-ops-03': 'Helpdesk Operator',
 };
 
-function getReadableIdentityName(id: string): string | undefined {
+function getReadableIdentityName(id: string, company?: CompanyPack): string | undefined {
   const identity = GAME_DATA.identities.find((i) => i.id === id);
-  if (identity) return identity.name;
-  return EXTRA_IDENTITY_NAMES[id];
+  if (identity) {
+    return company ? reskinIdentity(identity, company).name : identity.name;
+  }
+  const extra = EXTRA_IDENTITY_NAMES[id];
+  return extra && company ? reskinText(extra, company) : extra;
 }
 
 export function formatReadableRequestLabel(
   req?: Pick<Request, 'from' | 'scenarioLabel'>,
-  fallback = 'Unknown'
+  fallback = 'Unknown',
+  company?: CompanyPack
 ): string {
   if (!req) return fallback;
-  const actor = getReadableIdentityName(req.from) || req.from;
+  const actor = getReadableIdentityName(req.from, company) || req.from;
   if (!req.scenarioLabel) return actor;
+  const label = company ? reskinText(req.scenarioLabel, company) : req.scenarioLabel;
   if (
     actor.toLowerCase().includes('template') &&
-    req.scenarioLabel.toLowerCase().includes('template')
+    label.toLowerCase().includes('template')
   ) {
     return actor;
   }
-  return `${actor}: ${req.scenarioLabel}`;
+  return `${actor}: ${label}`;
 }
 
-export function formatBreachEventText(req?: Pick<Request, 'from' | 'scenarioLabel'>): string {
+export function formatBreachEventText(
+  req?: Pick<Request, 'from' | 'scenarioLabel'>,
+  company?: CompanyPack
+): string {
   if (!req) return 'The breach happened during an earlier case.';
-  const label = req.scenarioLabel;
+  const label = req.scenarioLabel
+    ? company
+      ? reskinText(req.scenarioLabel, company)
+      : req.scenarioLabel
+    : '';
   if (!label) {
-    return `The breach happened during the ${formatReadableRequestLabel(req)} case.`;
+    return `The breach happened during the ${formatReadableRequestLabel(req, 'Unknown', company)} case.`;
   }
   if (label.includes('#')) {
     return `The breach happened during ${label}.`;
@@ -256,11 +293,11 @@ export function formatTokenDate(isoString: string): string {
   return `${day} ${month} ${year}, ${hour}:${minute} UK time`;
 }
 
-export function formatTokenActingFor(actingFor: string): string {
+export function formatTokenActingFor(actingFor: string, company?: CompanyPack): string {
   const appOnlyMatch = actingFor.match(/^app-only\s*\(sponsor:\s*([^)]+)\)$/i);
   if (appOnlyMatch) {
     const sponsorId = appOnlyMatch[1].trim();
-    const sponsorName = getReadableIdentityName(sponsorId);
+    const sponsorName = getReadableIdentityName(sponsorId, company);
     if (sponsorName) {
       return `Acting on its own, with the ${sponsorName} responsible`;
     }
@@ -271,8 +308,9 @@ export function formatTokenActingFor(actingFor: string): string {
   if (annotatedMatch) {
     const id = annotatedMatch[1].trim();
     const rawNote = annotatedMatch[2].trim();
-    const name = getReadableIdentityName(id);
-    const note = rawNote.replace(/high-access target/i, 'high-access account');
+    const name = getReadableIdentityName(id, company);
+    const noteBase = rawNote.replace(/high-access target/i, 'high-access account');
+    const note = company ? reskinText(noteBase, company) : noteBase;
     if (name) {
       const displayActor = id === 'dev-019' ? `${name} (${id})` : name;
       return `${displayActor} - ${note}`;
@@ -280,17 +318,17 @@ export function formatTokenActingFor(actingFor: string): string {
     return `${id} - ${note}`;
   }
 
-  const plainName = getReadableIdentityName(actingFor.trim());
+  const plainName = getReadableIdentityName(actingFor.trim(), company);
   if (plainName) {
     return `${plainName} (${actingFor.trim()})`;
   }
 
-  return actingFor;
+  return company ? reskinText(actingFor, company) : actingFor;
 }
 
-export function formatTokenSubject(subject: string): string {
+export function formatTokenSubject(subject: string, company?: CompanyPack): string {
   const trimmed = subject.trim();
-  const plainName = getReadableIdentityName(trimmed);
+  const plainName = getReadableIdentityName(trimmed, company);
   if (plainName) {
     return `${plainName} (${trimmed})`;
   }
@@ -298,13 +336,13 @@ export function formatTokenSubject(subject: string): string {
   const annotatedMatch = trimmed.match(/^([a-z0-9-]+)\s*\((.+)\)$/i);
   if (annotatedMatch) {
     const id = annotatedMatch[1].trim();
-    const name = getReadableIdentityName(id);
+    const name = getReadableIdentityName(id, company);
     if (name) {
       return `${name} (${id})`;
     }
   }
 
-  return subject;
+  return company ? reskinText(subject, company) : subject;
 }
 
 export function clampMeter(value: number): number {
@@ -424,11 +462,17 @@ export function evaluateBoardMeeting(params: {
   const trustAfter = clampMeter(currentMeters.trust + trustAdjustment);
   const budgetGranted = trustAfter >= 65 ? 4 : trustAfter >= 45 ? 3 : 2;
 
+  const hasM8 = company.missionIds.includes(8);
+  const hasM10 = company.missionIds.includes(10);
   const weekThemes: Record<number, string> = {
     1: 'AI helpers, outside tickets, and helpdesk checks',
     2: 'short-term admin access and quarterly access reviews',
-    3: 'starters, movers, and leavers',
-    4: 'device login key (passkey) rollout',
+    3: hasM8
+      ? 'starters, movers, leavers, and sign-in prompt spam (MFA fatigue)'
+      : 'starters, movers, and leavers',
+    4: hasM10
+      ? 'device login keys (passkeys) and temporary supplier access'
+      : 'device login key (passkey) rollout',
     5: 'company-wide access rules',
   };
   const weekTopic = weekThemes[week] || 'identity and access controls';
@@ -454,7 +498,7 @@ export function evaluateBoardMeeting(params: {
   }
 
   const openCarryOverSummaries = carryOverFlags.map((flagId) => {
-    const meta = CARRY_OVER_FLAG_META[flagId];
+    const meta = reskinCarryOverMeta(CARRY_OVER_FLAG_META[flagId], company);
     return {
       flagId,
       title: meta.title,
@@ -509,8 +553,14 @@ export function getEarnedSkills(
       if (req.missionId === 7) {
         addUnique('Synced system access promptly to HR starter, mover, and leaver changes.');
       }
+      if (req.missionId === 8) {
+        addUnique('Stopped MFA fatigue (push bombing) by blocking suspect logins, resetting stolen passwords, and enabling number matching.');
+      }
       if (req.missionId === 9) {
         addUnique('Rolled out phishing-proof device login keys (passkeys) in phases with practical fallback keys for shared devices.');
+      }
+      if (req.missionId === 10) {
+        addUnique('Governed outside supplier guest access with named sponsors, scoped job portals, and automatic contract-end expiry.');
       }
       if (req.missionId === 12) {
         addUnique('Set balanced company-wide Zero Trust rules that let verified work flow while routing risky cases to a human.');
@@ -630,7 +680,8 @@ export class GameEngine {
     const company = this.getCompany();
     return company.missionIds
       .map((planNum) => GAME_DATA.missions.find((m) => m.planNumber === planNum))
-      .filter((m): m is Mission => Boolean(m));
+      .filter((m): m is Mission => Boolean(m))
+      .map((m) => reskinMission(m, company));
   }
 
   getMissionsForWeek(week: number): Mission[] {
@@ -666,16 +717,22 @@ export class GameEngine {
     this.state.currentRequestIndex = 0;
     this.resetRequestState();
 
-    // Update team member default focus to match the new week if their old focus is from a completed mission
-    const newWeekFocus = FOCUS_AREAS.find((f) => f.targetMissionId === nextMission.id);
-    if (newWeekFocus) {
+    // Update team members whose old focus is from a completed mission, spreading multiple members across the new week's missions
+    const weekMissions = this.getMissionsForWeek(nextMission.week);
+    const weekFocuses = weekMissions
+      .map((m) => FOCUS_AREAS.find((f) => f.targetMissionId === m.id))
+      .filter((f): f is FocusAreaDefinition => Boolean(f));
+
+    if (weekFocuses.length > 0) {
+      let assignIdx = 0;
       for (const member of this.state.team) {
         const currentFocusDef = FOCUS_AREAS.find((f) => f.id === member.focusArea);
         if (
           !currentFocusDef ||
           this.state.completedMissionIds.includes(currentFocusDef.targetMissionId)
         ) {
-          member.focusArea = newWeekFocus.id;
+          member.focusArea = weekFocuses[assignIdx % weekFocuses.length].id;
+          assignIdx++;
         }
       }
     }
@@ -708,7 +765,9 @@ export class GameEngine {
   }
 
   getMission(id: number | null): Mission | undefined {
-    return GAME_DATA.missions.find((m) => m.id === id);
+    const mission = GAME_DATA.missions.find((m) => m.id === id);
+    if (!mission) return undefined;
+    return reskinMission(mission, this.getCompany());
   }
 
   getCurrentMission(): Mission | undefined {
@@ -718,11 +777,58 @@ export class GameEngine {
     return this.getMission(this.state.currentMissionId);
   }
 
+  getRequestById(id: string): Request | undefined {
+    const req = GAME_DATA.requests.find((r) => r.id === id);
+    if (!req) return undefined;
+    return reskinRequest(req, this.getCompany());
+  }
+
   getCurrentRequest(): Request | undefined {
     const mission = this.getCurrentMission();
     if (!mission) return undefined;
     const requestId = mission.requestIds[this.state.currentRequestIndex];
-    return GAME_DATA.requests.find((r) => r.id === requestId);
+    return this.getRequestById(requestId);
+  }
+
+  getIdentityById(id: string): Identity | undefined {
+    const identity = GAME_DATA.identities.find((i) => i.id === id);
+    if (!identity) return undefined;
+    return reskinIdentity(identity, this.getCompany());
+  }
+
+  getPolicyById(id: string): Policy | undefined {
+    const policy = GAME_DATA.policies.find((p) => p.id === id);
+    if (!policy) return undefined;
+    return reskinPolicy(policy, this.getCompany());
+  }
+
+  getScopeExplanation(scope: string): ScopeExplanation | undefined {
+    const info = GAME_DATA.scopeExplanations.find((se) => se.scope === scope);
+    if (!info) return undefined;
+    return reskinScopeExplanation(info, this.getCompany());
+  }
+
+  getEvidenceForRequest(request: Request): Evidence[] {
+    const company = this.getCompany();
+    return EVIDENCE_DATA.filter((e) => request.evidenceIds.includes(e.id)).map((e) =>
+      reskinEvidence(e, company, request.missionId)
+    );
+  }
+
+  getPolicyAreas(): PolicyDecisionArea[] {
+    const company = this.getCompany();
+    return getPolicyAreasForCompany(company).map((area) => reskinPolicyArea(area, company));
+  }
+
+  getFocusAreas(assignedMemberName?: string): FocusAreaDefinition[] {
+    const company = this.getCompany();
+    return getFocusAreasForCompany(company).map((focus) =>
+      reskinFocusArea(focus, company, assignedMemberName)
+    );
+  }
+
+  getCarryOverMeta(flagId: CarryOverFlagId): CarryOverFlagMeta {
+    return reskinCarryOverMeta(CARRY_OVER_FLAG_META[flagId], this.getCompany());
   }
 
   getMaxPossibleScore(): number {
@@ -754,8 +860,13 @@ export class GameEngine {
     if (controlId === 'pim') {
       this.state.carryOverFlags = this.state.carryOverFlags.filter((f) => f !== 'standing-admin');
     }
+    if (controlId === 'passkeys-admins') {
+      this.state.carryOverFlags = this.state.carryOverFlags.filter((f) => f !== 'weak-mfa');
+    }
     if (controlId === 'access-review-automation') {
-      this.state.carryOverFlags = this.state.carryOverFlags.filter((f) => f !== 'stale-accounts');
+      this.state.carryOverFlags = this.state.carryOverFlags.filter(
+        (f) => f !== 'stale-accounts' && f !== 'long-lived-guest'
+      );
     }
 
     this.save();
@@ -774,10 +885,14 @@ export class GameEngine {
     return this.state.team[0];
   }
 
-  hasTeamFocusForMission(missionId: number): boolean {
+  getTeamMembersForMission(missionId: number): TeamMember[] {
     const focus = FOCUS_AREAS.find((f) => f.targetMissionId === missionId);
-    if (!focus) return false;
-    return this.state.team.some((m) => m.focusArea === focus.id);
+    if (!focus) return [];
+    return this.state.team.filter((m) => m.focusArea === focus.id);
+  }
+
+  hasTeamFocusForMission(missionId: number): boolean {
+    return this.getTeamMembersForMission(missionId).length > 0;
   }
 
   setPolicy(domainId: PolicyDomainId, choiceId: string): boolean {
@@ -788,10 +903,13 @@ export class GameEngine {
     return true;
   }
 
-  getActivePolicyChoice(domainId: PolicyDomainId) {
+  getActivePolicyChoice(domainId: PolicyDomainId): PolicyChoiceOption | undefined {
     const choiceId = this.state.activePolicies[domainId];
     if (!choiceId) return undefined;
-    return getPolicyChoice(domainId, choiceId);
+    const rawArea = getPolicyArea(domainId);
+    if (!rawArea) return undefined;
+    const area = reskinPolicyArea(rawArea, this.getCompany());
+    return area.options.find((o) => o.id === choiceId);
   }
 
   private evaluatePolicyDomainOnce(domainId: PolicyDomainId): PolicyOutcomeRecord | null {
@@ -801,9 +919,11 @@ export class GameEngine {
     const choiceId = this.state.activePolicies[domainId];
     if (!choiceId) return null;
 
-    const area = getPolicyArea(domainId);
-    const choice = getPolicyChoice(domainId, choiceId);
-    if (!area || !choice) return null;
+    const rawArea = getPolicyArea(domainId);
+    if (!rawArea) return null;
+    const area = reskinPolicyArea(rawArea, this.getCompany());
+    const choice = area.options.find((o) => o.id === choiceId);
+    if (!choice) return null;
 
     this.state.evaluatedPolicyDomains.push(domainId);
 
@@ -866,7 +986,7 @@ export class GameEngine {
       const amplified = Math.round(meters.risk * company.carryOverMultiplier);
       const extra = Math.max(1, amplified - meters.risk);
       meters.risk += extra;
-      const flagName = CARRY_OVER_FLAG_META[activeMatchingFlags[0]].title;
+      const flagName = this.getCarryOverMeta(activeMatchingFlags[0]).title;
       modifierNotes.push(
         `Knock-on risk (${flagName}): risk rose by +${extra} extra because of an earlier mistake.`
       );
@@ -897,6 +1017,7 @@ export class GameEngine {
       (request.missionId === 2 ||
         request.missionId === 4 ||
         request.missionId === 7 ||
+        request.missionId === 8 ||
         request.missionId === 12) &&
       meters.risk > 0
     ) {
@@ -910,6 +1031,7 @@ export class GameEngine {
     if (
       this.hasControl('passkeys-admins') &&
       (request.missionId === 4 ||
+        request.missionId === 8 ||
         request.id === 'req-12-1' ||
         request.id === 'req-12-4' ||
         request.id === 'req-12-5') &&
@@ -938,7 +1060,10 @@ export class GameEngine {
 
     if (
       this.hasControl('helpdesk-verification') &&
-      (request.missionId === 4 || request.missionId === 7 || request.missionId === 12) &&
+      (request.missionId === 4 ||
+        request.missionId === 7 ||
+        request.missionId === 8 ||
+        request.missionId === 12) &&
       (option.action === 'narrow' || option.action === 'time-limited') &&
       meters.friction > 0
     ) {
@@ -964,7 +1089,7 @@ export class GameEngine {
 
     if (
       this.hasControl('access-review-automation') &&
-      (request.missionId === 6 || request.missionId === 7)
+      (request.missionId === 6 || request.missionId === 7 || request.missionId === 10)
     ) {
       if ((option.action === 'narrow' || option.action === 'time-limited') && meters.friction > 0) {
         meters.friction = 0;
@@ -984,6 +1109,7 @@ export class GameEngine {
       (request.missionId === 6 ||
         request.missionId === 7 ||
         request.missionId === 9 ||
+        request.missionId === 10 ||
         request.missionId === 12)
     ) {
       if (meters.risk > 0) {
@@ -1003,21 +1129,20 @@ export class GameEngine {
       }
     }
 
-    // 3. Team assignment focus effect (small, clearly explained)
-    if (
-      this.state.mode === 'campaign' &&
-      this.hasTeamFocusForMission(request.missionId) &&
-      (option.grade === 'best' || option.grade === 'good')
-    ) {
-      const member = this.getPrimaryTeamMember();
+    // 3. Team assignment focus effect (supports single or multi-member teams)
+    const matchingMembers =
+      this.state.mode === 'campaign' ? this.getTeamMembersForMission(request.missionId) : [];
+    if (matchingMembers.length > 0 && (option.grade === 'best' || option.grade === 'good')) {
+      const names = matchingMembers.map((m) => m.name).join(' and ');
       if (meters.friction > 0) {
-        meters.friction = Math.max(0, meters.friction - 1);
+        const saved = Math.min(matchingMembers.length, meters.friction);
+        meters.friction = Math.max(0, meters.friction - saved);
         modifierNotes.push(
-          `${member?.name || 'Your team'}'s weekly focus cut work delays by 1 on this request.`
+          `${names}'s weekly focus cut work delays by ${saved} on this request.`
         );
       } else if (option.grade === 'best') {
         modifierNotes.push(
-          `${member?.name || 'Your team'}'s weekly focus prepared the clues before you ruled.`
+          `${names}'s weekly focus prepared the clues before you ruled.`
         );
       }
     }
@@ -1042,7 +1167,8 @@ export class GameEngine {
 
     // Check active Lead Policy for this domain
     const domainId = request.escalation.policyDomain;
-    const area = getPolicyArea(domainId);
+    const rawArea = getPolicyArea(domainId);
+    const area = rawArea ? reskinPolicyArea(rawArea, this.getCompany()) : undefined;
     const activeChoice = this.getActivePolicyChoice(domainId);
 
     const triggeredFlags =
@@ -1148,9 +1274,7 @@ export class GameEngine {
     }
 
     const company = this.getCompany();
-    const weekMissionIds = GAME_DATA.missions
-      .filter((m) => m.week === this.state.currentWeek)
-      .map((m) => m.id);
+    const weekMissionIds = this.getMissionsForWeek(this.state.currentWeek).map((m) => m.id);
     const weekDecisions = this.state.decisions.filter((d) => weekMissionIds.includes(d.missionId));
 
     const result = evaluateBoardMeeting({
@@ -1306,7 +1430,7 @@ export class GameEngine {
     if (this.state.carryOverFlags.length > 0) {
       md += `## Open Knock-On Risks\n\n`;
       for (const flagId of this.state.carryOverFlags) {
-        const meta = CARRY_OVER_FLAG_META[flagId];
+        const meta = this.getCarryOverMeta(flagId);
         md += `- **${meta.title}:** ${meta.boardSummary}\n`;
       }
       md += `\n`;
@@ -1324,8 +1448,8 @@ export class GameEngine {
 
     md += `## Case-by-Case Breakdown\n\n`;
     for (const d of this.state.decisions) {
-      const req = GAME_DATA.requests.find((r) => r.id === d.requestId);
-      const policy = req ? GAME_DATA.policies.find((p) => p.id === req.policyId) : undefined;
+      const req = this.getRequestById(d.requestId);
+      const policy = req ? this.getPolicyById(req.policyId) : undefined;
       const refs = req
         ? req.references
             .map((refId) => GAME_DATA.references.find((r) => r.id === refId)?.title)
