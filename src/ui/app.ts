@@ -1,4 +1,5 @@
 import {
+  createDailyChallenge,
   EndingId,
   formatBreachEventText,
   formatCredits,
@@ -19,6 +20,7 @@ import { GAME_DATA } from '../data/game-data';
 import {
   COMPANY_PACKS,
   getCampaignMapForCompany,
+  getCompanyPack,
 } from '../data/companies';
 import { CONTROLS_CATALOGUE, getControlById } from '../data/controls';
 import {
@@ -593,6 +595,7 @@ export class App {
     const delta = this.engine.state.lastMeterDelta;
     const maxScore = this.engine.getMaxPossibleScore();
     const isCampaign = this.engine.state.mode === 'campaign';
+    const isDaily = this.engine.state.mode === 'daily';
 
     return el('header', { className: 'header' }, [
       el('div', { className: 'header-inner' }, [
@@ -601,7 +604,11 @@ export class App {
             this.renderBrandSvg('brand-mark'),
             el('span', { className: 'brand-title' }, ['Agent Gate']),
             el('span', { className: 'brand-tag' }, [
-              isCampaign ? company.reskin.opsTag || 'Severn Valley' : 'Quick Tour',
+              isCampaign
+                ? company.reskin.opsTag || 'Severn Valley'
+                : isDaily
+                  ? 'Daily Challenge'
+                  : 'Quick Tour',
             ]),
           ]),
           el('div', { className: 'header-controls' }, [
@@ -903,8 +910,12 @@ export class App {
     if (!mission) return el('div');
 
     const isRecruiter = this.engine.state.mode === 'recruiter';
+    const isDaily = this.engine.state.mode === 'daily';
+    const isStandaloneSet = isRecruiter || isDaily;
+    const company = this.engine.getCompany();
+    const daily = this.engine.state.dailyChallenge;
     const completedIds = new Set(this.engine.state.decisions.map((d) => d.requestId));
-    const weekMissions = isRecruiter ? [] : this.engine.getMissionsForWeek(mission.week);
+    const weekMissions = isStandaloneSet ? [] : this.engine.getMissionsForWeek(mission.week);
 
     const missionNodes = isRecruiter
       ? [
@@ -914,7 +925,17 @@ export class App {
             el('span', { className: 'mission-node-compact' }, ['3 Cases']),
           ]),
         ]
-      : weekMissions.map((m) => {
+      : isDaily
+        ? [
+            el('span', { className: 'mission-node active' }, [
+              el('span', { className: 'mission-node-day' }, ['Daily Challenge']),
+              el('span', { className: 'mission-node-short' }, [
+                `${daily?.dateKey || ''} | ${company.reskin.opsTag || company.name}`,
+              ]),
+              el('span', { className: 'mission-node-compact' }, [daily?.dateKey || '5 Cases']),
+            ]),
+          ]
+        : weekMissions.map((m) => {
           const allDone = m.requestIds.every((id) => completedIds.has(id));
           const isCurrent = m.id === this.engine.state.currentMissionId;
           const statusClass = isCurrent ? 'active' : allDone ? 'done' : '';
@@ -941,13 +962,13 @@ export class App {
 
     const totalReqs = mission.requestIds.length;
     const currentIdx = this.engine.state.currentRequestIndex;
-    const isSingleRow = isRecruiter || weekMissions.length === 1;
+    const isSingleRow = isStandaloneSet || weekMissions.length === 1;
 
     return el(
       'nav',
       {
         className: `progress-strip ${isSingleRow ? 'single-mode' : ''}`.trim(),
-        'aria-label': 'Mission progress',
+        'aria-label': isDaily ? 'Daily Challenge progress' : 'Mission progress',
       },
       [
         el(
@@ -955,12 +976,16 @@ export class App {
           {
             className: `mission-steps ${isSingleRow ? 'single-mode' : ''}`.trim(),
             role: 'group',
-            'aria-label': isRecruiter ? 'Recruiter Mode' : `Week ${mission.week} Missions`,
+            'aria-label': isRecruiter
+              ? 'Recruiter Mode'
+              : isDaily
+                ? 'Daily Challenge'
+                : `Week ${mission.week} Missions`,
           },
           missionNodes
         ),
         el('div', { className: 'request-progress' }, [
-          !isRecruiter && this.engine.state.screen !== 'feedback'
+          !isStandaloneSet && this.engine.state.screen !== 'feedback'
             ? el(
                 'button',
                 {
@@ -972,6 +997,22 @@ export class App {
                   },
                 },
                 ['Home Desk']
+              )
+            : null,
+          isDaily && this.engine.state.screen !== 'feedback'
+            ? el(
+                'button',
+                {
+                  type: 'button',
+                  className: 'ghost btn-compact',
+                  onclick: () => {
+                    this.resetDeskViewState();
+                    this.engine.resetToTitle();
+                    syncUrlQueryForScreen('title');
+                    this.render();
+                  },
+                },
+                ['Back to Hub']
               )
             : null,
           el('span', {}, [`Case ${Math.min(currentIdx + 1, totalReqs)} of ${totalReqs}`]),
@@ -995,6 +1036,9 @@ export class App {
   // =========================================================================
 
   renderTitle() {
+    const dailyPreview = createDailyChallenge();
+    const dailyCompany = getCompanyPack(dailyPreview.companyId);
+
     return el('div', { className: 'screen-hub' }, [
       el('section', { className: 'hero-card hub-hero', 'aria-labelledby': 'hub-heading' }, [
         el('div', { className: 'hub-hero-top' }, [
@@ -1177,6 +1221,44 @@ export class App {
           ]),
         ]),
       ]),
+
+      el(
+        'section',
+        {
+          className: 'hub-daily-strip',
+          'data-hub-daily': 'true',
+          'aria-label': 'Daily Challenge',
+        },
+        [
+          el('div', { className: 'hub-daily-copy' }, [
+            el('div', { className: 'hub-daily-meta' }, [
+              el('span', { className: 'hub-daily-kicker mono' }, ['Optional Daily Set']),
+              el('span', { className: 'hub-daily-date mono' }, [dailyPreview.dateKey]),
+            ]),
+            el('h2', { className: 'hub-daily-title' }, ['Daily Challenge']),
+            el('p', { className: 'hub-daily-desc' }, [
+              `Five seeded cases for ${dailyPreview.displayDate} at ${dailyCompany.name}. Same set for everyone today, scored out of 500.`,
+            ]),
+          ]),
+          el('div', { className: 'hub-daily-action' }, [
+            el(
+              'button',
+              {
+                type: 'button',
+                className: 'hub-secondary-btn hub-daily-btn',
+                'data-hub-daily-start': 'true',
+                onclick: () => {
+                  this.resetDeskViewState();
+                  this.engine.startDailyChallenge();
+                  syncUrlQueryForScreen('desk', 'daily');
+                  this.render();
+                },
+              },
+              ['Start Daily Challenge']
+            ),
+          ]),
+        ]
+      ),
     ]);
   }
 
@@ -3155,7 +3237,14 @@ export class App {
               this.render();
             },
           },
-          ['Continue']
+          [
+            this.engine.state.mode === 'daily' &&
+            this.engine.getCurrentMission() &&
+            this.engine.state.currentRequestIndex >=
+              this.engine.getCurrentMission()!.requestIds.length - 1
+              ? 'View Daily Report'
+              : 'Continue',
+          ]
         ),
         showBreachAlert && this.engine.state.mode === 'campaign'
           ? el(
@@ -3470,6 +3559,10 @@ export class App {
   // =========================================================================
 
   renderReport() {
+    if (this.engine.state.mode === 'daily') {
+      return this.renderDailyReport();
+    }
+
     const company = this.engine.getCompany();
     const meters: MetersState = this.engine.state.meters;
     const ending = this.engine.getEnding();
@@ -3734,6 +3827,183 @@ export class App {
             },
           },
           ['Play Again']
+        ),
+      ]),
+    ]);
+  }
+
+  renderDailyReport() {
+    const company = this.engine.getCompany();
+    const daily = this.engine.state.dailyChallenge;
+    const dateKey = daily?.dateKey || '';
+    const displayDate = daily?.displayDate || dateKey;
+    const meters: MetersState = this.engine.state.meters;
+    const ending = this.engine.getEnding();
+    const stats = this.engine.getReportStats();
+    const maxScore = this.engine.getMaxPossibleScore();
+    const scorePct = maxScore > 0 ? Math.round((this.engine.state.score / maxScore) * 100) : 0;
+    const decisions = this.engine.state.decisions;
+    const breachReq = this.engine.state.breachRequestId
+      ? this.engine.getRequestById(this.engine.state.breachRequestId)
+      : undefined;
+
+    return el('div', { className: 'screen-report', 'data-screen': 'daily-report' }, [
+      el('div', { className: 'title-topbar' }, [
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'ghost',
+            onclick: () => {
+              this.resetDeskViewState();
+              this.engine.resetToTitle();
+              syncUrlQueryForScreen('title');
+              this.render();
+            },
+          },
+          ['Back to Hub']
+        ),
+        el('span', { className: 'mono daily-report-date-tag' }, [
+          `UK Date: ${dateKey}`,
+        ]),
+      ]),
+
+      el('section', { className: `debrief-hero ending-${ending.id} tone-${ending.tone}` }, [
+        el('div', { className: 'debrief-main' }, [
+          this.renderEndingCrestSvg(ending.id),
+          el('div', { className: 'debrief-ending' }, [
+            el('span', { className: `verdict-stamp tone-${ending.tone}` }, [
+              `Daily Challenge // ${dateKey}`,
+            ]),
+            el('h1', { className: 'debrief-title' }, ['Daily Challenge Report']),
+            el('p', { className: 'mono daily-report-meta' }, [
+              `${displayDate} (${dateKey}, UK) | ${company.name} | Verdict: ${ending.title}`,
+            ]),
+            el('p', { className: 'briefing-text' }, [ending.description]),
+            ending.id === 'breach' && breachReq
+              ? el('p', { className: 'breach-trigger-note mono' }, [
+                  formatBreachEventText(breachReq, company),
+                ])
+              : null,
+          ]),
+        ]),
+        el('div', { className: `debrief-score-box tone-${ending.tone}` }, [
+          el('div', { className: 'debrief-score-label' }, ['Daily Score']),
+          el('div', { className: 'debrief-score-num' }, [`${this.engine.state.score}`]),
+          el('div', { className: 'debrief-score-max' }, [`of ${maxScore} (${scorePct}%)`]),
+        ]),
+      ]),
+
+      el('section', { className: 'kpi-grid', 'aria-label': 'Daily summary stats' }, [
+        el('div', { className: 'kpi-card' }, [
+          el('span', { className: 'kpi-label' }, ['Clues Checked']),
+          el('span', { className: 'kpi-value' }, [`${stats.evidenceRate}%`]),
+          el('span', { className: 'kpi-sub' }, [
+            `Checked clues on ${stats.checkedEvCount} of ${stats.totalDecisions} cases`,
+          ]),
+        ]),
+        el('div', { className: 'kpi-card' }, [
+          el('span', { className: 'kpi-label' }, ['Misled Sentry Caught']),
+          el('span', { className: 'kpi-value' }, [
+            `${stats.sentryCaughtCount}/${stats.unreliableTotal}`,
+          ]),
+          el('span', { className: 'kpi-sub' }, ['Times you overruled Sentry when it was fooled']),
+        ]),
+        el('div', { className: 'kpi-card' }, [
+          el('span', { className: 'kpi-label' }, ['Right Reasons']),
+          el('span', { className: 'kpi-value' }, [`${stats.reasonRate}%`]),
+          el('span', { className: 'kpi-sub' }, [
+            `${stats.correctReasons} of ${stats.totalDecisions} reasons matched security rules`,
+          ]),
+        ]),
+      ]),
+
+      el('section', { className: 'report-section' }, [
+        el('h2', {}, ['Final Meters']),
+        el('div', { className: 'meters-bar' }, [
+          this.renderMeter('Risk', meters.risk, meters.risk, 0, 'risk'),
+          this.renderMeter('Delays', meters.friction, meters.friction, 0, 'friction'),
+          this.renderMeter('Trust', meters.trust, meters.trust, 0, 'trust'),
+        ]),
+      ]),
+
+      el('section', { className: 'report-section' }, [
+        el('h2', {}, ['Request Breakdown']),
+        el(
+          'div',
+          { className: 'breakdown-list' },
+          decisions.map((d, idx) => {
+            const req = this.engine.getRequestById(d.requestId);
+            const policy = req ? this.engine.getPolicyById(req.policyId) : undefined;
+            const stdTitles = req
+              ? req.references
+                  .map((id) => GAME_DATA.references.find((r) => r.id === id)?.title)
+                  .filter(Boolean)
+                  .join(' | ')
+              : '';
+
+            return el('div', { className: 'breakdown-item' }, [
+              el('div', { className: 'breakdown-top' }, [
+                el('strong', { className: 'mono' }, [
+                  `Case ${idx + 1}: ${formatReadableRequestLabel(req, d.requestId, company)}`,
+                ]),
+                el('span', { className: `grade-badge grade-${d.grade}` }, [d.grade]),
+              ]),
+              el('div', { className: 'breakdown-meta' }, [
+                el('span', {}, [`Choice: ${d.actionLabel}`]),
+                el('span', {}, [`Reason: ${d.reasonCorrect ? 'Right' : 'Missed'}`]),
+                el('span', {}, [`Clues: ${d.evidenceChecked ? 'Checked' : 'Skipped'}`]),
+                el('span', {}, [`Points: ${d.points}/100`]),
+              ]),
+              policy
+                ? el('p', { className: 'breakdown-rule' }, [`Rule: ${policy.plain}`])
+                : null,
+              stdTitles
+                ? el('p', { className: 'breakdown-rule mono', style: 'font-size: 0.74rem;' }, [
+                    `Standards: ${stdTitles}`,
+                  ])
+                : null,
+            ]);
+          })
+        ),
+      ]),
+
+      el('div', { className: 'screen-actions' }, [
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'primary',
+            onclick: () => {
+              this.resetDeskViewState();
+              this.engine.resetToTitle();
+              syncUrlQueryForScreen('title');
+              this.render();
+            },
+          },
+          ['Back to Hub']
+        ),
+        el(
+          'button',
+          {
+            type: 'button',
+            onclick: () => this.downloadReport(),
+          },
+          ['Download Report']
+        ),
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'ghost',
+            onclick: () => {
+              this.resetDeskViewState();
+              this.engine.startDailyChallenge(daily?.dateKey);
+              syncUrlQueryForScreen('desk', 'daily');
+              this.render();
+            },
+          },
+          ['Replay Today\'s Set']
         ),
       ]),
     ]);
@@ -4118,7 +4388,9 @@ export class App {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'agent-gate-report.md';
+    const dailyDate =
+      this.engine.state.mode === 'daily' ? this.engine.state.dailyChallenge?.dateKey : undefined;
+    a.download = dailyDate ? `agent-gate-daily-${dailyDate}.md` : 'agent-gate-report.md';
     a.click();
     URL.revokeObjectURL(url);
   }

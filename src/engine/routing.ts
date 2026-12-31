@@ -1,11 +1,12 @@
-import type { ScreenId } from './state';
+import type { GameMode, ScreenId } from './state';
 
-export type HubRouteScreen = 'title' | 'practice' | 'audit' | 'case-files';
+export type HubRouteScreen = 'title' | 'practice' | 'audit' | 'case-files' | 'daily';
 
 /**
  * Resolves the initial screen from a URL query string (read-only, zero network/storage).
  * Supports:
  * - ?mode=drill     -> 'practice'
+ * - ?mode=daily     -> 'daily'
  * - ?tab=audit      -> 'audit'
  * - ?tab=case-files -> 'case-files'
  * Defaults to 'title' (Hub).
@@ -30,13 +31,27 @@ export function resolveInitialScreenFromSearch(search: string): HubRouteScreen {
   }
 
   if (mode === 'drill') return 'practice';
+  if (mode === 'daily') return 'daily';
   if (tab === 'audit') return 'audit';
   if (tab === 'case-files') return 'case-files';
 
   return 'title';
 }
 
-export function buildSearchForScreen(screen: ScreenId): string {
+export function buildSearchForScreen(screen: ScreenId | 'daily', mode?: GameMode): string {
+  if (screen === 'daily') {
+    return '?mode=daily';
+  }
+  if (
+    mode === 'daily' &&
+    (screen === 'desk' ||
+      screen === 'feedback' ||
+      screen === 'summary' ||
+      screen === 'report' ||
+      screen === 'breach')
+  ) {
+    return '?mode=daily';
+  }
   switch (screen) {
     case 'practice':
       return '?mode=drill';
@@ -49,7 +64,7 @@ export function buildSearchForScreen(screen: ScreenId): string {
   }
 }
 
-export function syncUrlQueryForScreen(screen: ScreenId): void {
+export function syncUrlQueryForScreen(screen: ScreenId | 'daily', mode?: GameMode): void {
   if (
     typeof window === 'undefined' ||
     !window.history ||
@@ -62,7 +77,7 @@ export function syncUrlQueryForScreen(screen: ScreenId): void {
     const loc = window.location;
     if (!loc || loc.protocol === 'file:') return;
 
-    const nextSearch = buildSearchForScreen(screen);
+    const nextSearch = buildSearchForScreen(screen, mode);
     const currentUrl = `${loc.pathname}${loc.search}${loc.hash || ''}`;
     const nextUrl = `${loc.pathname}${nextSearch}${loc.hash || ''}`;
 

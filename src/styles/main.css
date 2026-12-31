@@ -4723,6 +4723,96 @@ button:disabled:active,
   padding-top: 0.25rem;
 }
 
+/* Secondary Hub Strip: Daily Challenge */
+.hub-daily-strip {
+  width: 100%;
+  background: var(--color-surface-code);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 0.85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.hub-daily-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  min-width: 0;
+}
+
+.hub-daily-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.hub-daily-kicker {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-muted);
+}
+
+.hub-daily-date {
+  font-size: 0.7rem;
+  padding: 0.14rem 0.48rem;
+  border-radius: var(--game-radius-pill);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-soft);
+}
+
+.hub-daily-title {
+  font-size: 1.05rem;
+  color: var(--color-text);
+}
+
+.hub-daily-desc {
+  font-size: 0.86rem;
+  color: var(--color-text-soft);
+  line-height: 1.48;
+}
+
+.hub-daily-action {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.hub-daily-btn {
+  min-height: 44px;
+  width: 100%;
+  font-size: 0.88rem;
+}
+
+@media (min-width: 680px) {
+  .hub-daily-strip {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.95rem 1.2rem;
+    gap: 1.2rem;
+  }
+  .hub-daily-btn {
+    width: auto;
+    white-space: nowrap;
+  }
+}
+
+.daily-report-date-tag {
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+}
+
+.daily-report-meta {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
 /* Workbench Shells: Practice (Identity Drill) & Audit */
 .screen-workbench {
   max-width: 980px;

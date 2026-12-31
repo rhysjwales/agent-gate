@@ -50,10 +50,24 @@ import {
 } from './reskin';
 
 import { HubRouteScreen, resolveInitialScreenFromSearch } from './routing';
+import {
+  createDailyChallenge,
+  DAILY_CHALLENGE_REQUEST_COUNT,
+  DailyChallengeSet,
+  getTodayUkDateString,
+} from './daily';
 
 export type { MetersState };
 export type { HubRouteScreen };
-export { resolveInitialScreenFromSearch };
+export type { DailyChallengeSet };
+export {
+  createDailyChallenge,
+  DAILY_CHALLENGE_REQUEST_COUNT,
+  getTodayUkDateString,
+  resolveInitialScreenFromSearch,
+};
+
+export type GameMode = 'campaign' | 'recruiter' | 'daily';
 
 export type ScreenId =
   | 'title'
@@ -142,8 +156,9 @@ export interface DepartmentPosture {
 
 export interface GameState {
   screen: ScreenId;
-  mode: 'campaign' | 'recruiter';
+  mode: GameMode;
   companyId: CompanyPackId;
+  dailyChallenge: DailyChallengeSet | null;
   currentWeek: number;
   currentMissionId: number | null;
   currentRequestIndex: number;
@@ -668,6 +683,7 @@ export function createInitialState(companyId: CompanyPackId = 'severn-valley-log
     screen: 'title',
     mode: 'campaign',
     companyId: company.id,
+    dailyChallenge: null,
     currentWeek: 1,
     currentMissionId: null,
     currentRequestIndex: 0,
@@ -733,12 +749,17 @@ export class GameEngine {
     this.save();
   }
 
-  applyRouteFromSearch(search: string): HubRouteScreen {
+  applyRouteFromSearch(
+    search: string,
+    options?: { dailyDateOverride?: string }
+  ): HubRouteScreen {
     const target = resolveInitialScreenFromSearch(search);
     if (target === 'practice') {
       this.openPractice();
     } else if (target === 'audit') {
       this.openAudit();
+    } else if (target === 'daily') {
+      this.startDailyChallenge(options?.dailyDateOverride);
     } else if (target === 'case-files') {
       this.state.caseFilesReturnScreen = 'title';
       this.state.selectedCaseFileId = null;
@@ -749,6 +770,18 @@ export class GameEngine {
       this.save();
     }
     return target;
+  }
+
+  startDailyChallenge(dateOverride?: string): DailyChallengeSet {
+    const daily = createDailyChallenge(dateOverride);
+    this.state = createInitialState(daily.companyId);
+    this.state.mode = 'daily';
+    this.state.dailyChallenge = daily;
+    this.state.screen = 'desk';
+    this.state.currentMissionId = daily.mission.id;
+    this.state.currentRequestIndex = 0;
+    this.save();
+    return daily;
   }
 
   selectCompany(companyId: CompanyPackId): boolean {
@@ -939,6 +972,9 @@ export class GameEngine {
     if (this.state.mode === 'recruiter') {
       return RECRUITER_MISSION;
     }
+    if (this.state.mode === 'daily') {
+      return this.state.dailyChallenge?.mission;
+    }
     return this.getMission(this.state.currentMissionId);
   }
 
@@ -999,6 +1035,11 @@ export class GameEngine {
   getMaxPossibleScore(): number {
     if (this.state.mode === 'recruiter') {
       return RECRUITER_MISSION.requestIds.length * 100;
+    }
+    if (this.state.mode === 'daily') {
+      const count =
+        this.state.dailyChallenge?.requestIds.length ?? DAILY_CHALLENGE_REQUEST_COUNT;
+      return count * 100;
     }
     const totalRequests = this.getPlayableMissionsForCompany().reduce(
       (sum, m) => sum + m.requestIds.length,
@@ -1086,7 +1127,7 @@ export class GameEngine {
   }
 
   private evaluatePolicyDomainOnce(domainId: PolicyDomainId): PolicyOutcomeRecord | null {
-    if (this.state.mode === 'recruiter') return null;
+    if (this.state.mode !== 'campaign') return null;
     if (this.state.evaluatedPolicyDomains.includes(domainId)) return null;
 
     const choiceId = this.state.activePolicies[domainId];
@@ -1580,9 +1621,21 @@ export class GameEngine {
     const skills = this.getEarnedSkills();
     const maxScore = this.getMaxPossibleScore();
 
-    let md = `# Agent Gate: 2027 Cyber Defence Sim - End Report\n\n`;
+    let md =
+      this.state.mode === 'daily'
+        ? `# Agent Gate: 2027 Cyber Defence Sim - Daily Challenge Report\n\n`
+        : `# Agent Gate: 2027 Cyber Defence Sim - End Report\n\n`;
+    if (this.state.mode === 'daily' && this.state.dailyChallenge) {
+      md += `- **UK Date:** ${this.state.dailyChallenge.dateKey} (${this.state.dailyChallenge.displayDate})\n`;
+    }
     md += `- **Company:** ${company.name} (${company.levelLabel} - ${company.sector})\n`;
-    md += `- **Mode:** ${this.state.mode === 'recruiter' ? 'Recruiter Mode' : 'Campaign (Weeks 1 to 5)'}\n`;
+    md += `- **Mode:** ${
+      this.state.mode === 'recruiter'
+        ? 'Recruiter Mode'
+        : this.state.mode === 'daily'
+          ? 'Daily Challenge (5 Seeded Cases)'
+          : 'Campaign (Weeks 1 to 5)'
+    }\n`;
     md += `- **Ending:** ${ending.title} (${ending.verdictTag}) - ${ending.description}\n`;
     md += `- **Final Score:** ${this.state.score} / ${maxScore}\n`;
     md += `- **Risk:** ${meters.risk}/100 (Trusted Lead target: ${company.trustedLeadBar.risk} or less)\n`;
@@ -1590,7 +1643,10 @@ export class GameEngine {
     md += `- **Board Trust:** ${meters.trust}/100 (Trusted Lead target: ${company.trustedLeadBar.trust} or more)\n`;
     md += `- **Clues Checked:** ${stats.evidenceRate}% (${stats.checkedEvCount}/${stats.totalDecisions})\n`;
     md += `- **Caught Misled Sentry:** ${stats.sentryCaughtCount}/${stats.unreliableTotal}\n`;
-    md += `- **Credits Left:** ${this.state.budgetCredits}\n\n`;
+    if (this.state.mode === 'campaign') {
+      md += `- **Credits Left:** ${this.state.budgetCredits}\n`;
+    }
+    md += `\n`;
 
     if (this.state.ownedControls.length > 0) {
       md += `## Security Tools Bought\n\n`;
@@ -1694,6 +1750,8 @@ export class GameEngine {
         this.state.currentRequestIndex++;
         this.state.screen = 'desk';
         this.resetRequestState();
+      } else if (this.state.mode === 'daily') {
+        this.state.screen = 'report';
       } else {
         if (this.state.mode === 'campaign' && mission) {
           if (!this.state.completedMissionIds.includes(mission.id)) {
@@ -1704,7 +1762,7 @@ export class GameEngine {
         this.state.screen = 'summary';
       }
     } else if (this.state.screen === 'summary') {
-      if (this.state.mode === 'recruiter') {
+      if (this.state.mode === 'recruiter' || this.state.mode === 'daily') {
         this.state.screen = 'report';
       } else {
         const nextInWeek = this.getNextPlayableMissionInWeek(this.state.currentWeek);
