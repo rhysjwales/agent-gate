@@ -2,6 +2,8 @@ import {
   ActionType,
   CarryOverFlagId,
   CarryOverFlagMeta,
+  CaseFile,
+  CaseFileId,
   CompanyPack,
   CompanyPackId,
   ControlId,
@@ -23,6 +25,7 @@ import {
   ScopeExplanation,
   TeamMember,
 } from '../data/types';
+import { CASE_FILES, getCaseFileForMission } from '../data/case-files';
 import { EVIDENCE_DATA, GAME_DATA } from '../data/game-data';
 import { CAMBRIAN_WATER_REQUESTS } from '../data/missions-cambrian-water';
 import { FOCUS_AREAS, getCompanyPack, getFocusAreasForCompany } from '../data/companies';
@@ -54,6 +57,7 @@ export type ScreenId =
   | 'command-centre'
   | 'policy-board'
   | 'team-controls'
+  | 'case-files'
   | 'briefing'
   | 'desk'
   | 'feedback'
@@ -158,6 +162,11 @@ export interface GameState {
   carryOverFlags: CarryOverFlagId[];
   boardMeetings: BoardMeetingResult[];
   metersExplained: boolean;
+
+  // Case Files (in-memory session state only; no browser storage)
+  unlockedCaseFileIds: CaseFileId[];
+  caseFilesReturnScreen: ScreenId;
+  selectedCaseFileId: CaseFileId | null;
 
   // Per-request state
   checkedEvidenceIds: Set<string>;
@@ -677,6 +686,10 @@ export function createInitialState(companyId: CompanyPackId = 'severn-valley-log
     boardMeetings: [],
     metersExplained: false,
 
+    unlockedCaseFileIds: [],
+    caseFilesReturnScreen: 'title',
+    selectedCaseFileId: null,
+
     checkedEvidenceIds: new Set(),
     pickedReasonIndex: null,
     lastDecision: null,
@@ -746,6 +759,52 @@ export class GameEngine {
     if (this.state.mode !== 'campaign') return;
     this.state.screen = 'team-controls';
     this.save();
+  }
+
+  openCaseFiles(focusCaseFileId: CaseFileId | null = null) {
+    if (this.state.screen !== 'case-files') {
+      this.state.caseFilesReturnScreen = this.state.screen;
+    }
+    this.state.selectedCaseFileId = focusCaseFileId;
+    this.state.screen = 'case-files';
+    this.save();
+  }
+
+  selectCaseFile(caseFileId: CaseFileId | null) {
+    this.state.selectedCaseFileId = caseFileId;
+    this.save();
+  }
+
+  closeCaseFiles() {
+    const target =
+      this.state.caseFilesReturnScreen && this.state.caseFilesReturnScreen !== 'case-files'
+        ? this.state.caseFilesReturnScreen
+        : 'title';
+    this.state.screen = target;
+    this.state.selectedCaseFileId = null;
+    this.save();
+  }
+
+  unlockCaseFileForMission(playableMissionId: number): CaseFile | undefined {
+    const caseFile = getCaseFileForMission(playableMissionId);
+    if (!caseFile) return undefined;
+    if (!this.state.unlockedCaseFileIds.includes(caseFile.id)) {
+      this.state.unlockedCaseFileIds.push(caseFile.id);
+    }
+    return caseFile;
+  }
+
+  isCaseFileUnlocked(id: CaseFileId): boolean {
+    return this.state.unlockedCaseFileIds.includes(id);
+  }
+
+  getCaseFileForCurrentMission(): CaseFile | undefined {
+    if (this.state.currentMissionId === null) return undefined;
+    return getCaseFileForMission(this.state.currentMissionId);
+  }
+
+  getEncounteredCaseFiles(): CaseFile[] {
+    return CASE_FILES.filter((cf) => this.state.unlockedCaseFileIds.includes(cf.id));
   }
 
   getPlayableMissionsForCompany(): Mission[] {
@@ -1527,6 +1586,19 @@ export class GameEngine {
       md += `\n`;
     }
 
+    if (this.state.unlockedCaseFileIds.length > 0) {
+      md += `## Real-World Case Files Encountered\n\n`;
+      for (const cf of this.getEncounteredCaseFiles()) {
+        const primarySource = cf.sources[0];
+        md += `- **${cf.title}** (${cf.dateLabel} - ${cf.threatActor}, linked to Mission ${cf.linkedMission.planNumber}: ${cf.linkedMission.missionTitle})`;
+        if (primarySource) {
+          md += ` - ${primarySource.publisher}: ${primarySource.url}`;
+        }
+        md += `\n`;
+      }
+      md += `\n`;
+    }
+
     md += `## Skills Shown\n\n`;
     if (skills.length > 0) {
       for (const skill of skills) {
@@ -1589,12 +1661,11 @@ export class GameEngine {
         this.state.screen = 'desk';
         this.resetRequestState();
       } else {
-        if (
-          this.state.mode === 'campaign' &&
-          mission &&
-          !this.state.completedMissionIds.includes(mission.id)
-        ) {
-          this.state.completedMissionIds.push(mission.id);
+        if (this.state.mode === 'campaign' && mission) {
+          if (!this.state.completedMissionIds.includes(mission.id)) {
+            this.state.completedMissionIds.push(mission.id);
+          }
+          this.unlockCaseFileForMission(mission.id);
         }
         this.state.screen = 'summary';
       }

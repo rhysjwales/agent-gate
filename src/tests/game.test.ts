@@ -26,6 +26,12 @@ import {
   getFocusAreasForCompany,
 } from '../data/companies';
 import { CONTROLS_CATALOGUE } from '../data/controls';
+import {
+  CASE_FILES,
+  getCaseFileById,
+  getCaseFileForMission,
+  getCaseFileForPlanNumber,
+} from '../data/case-files';
 import { POLICY_DECISION_AREAS, getPolicyAreasForCompany } from '../data/policies';
 import { ActionType, CompanyPackId } from '../data/types';
 
@@ -821,6 +827,7 @@ describe('Full 5-Week Campaign: Deterministic Balance Simulation & Integrity (Se
       'src/data/types.ts',
       'src/data/companies.ts',
       'src/data/controls.ts',
+      'src/data/case-files.ts',
       'src/data/policies.ts',
       'src/data/game-data.ts',
       'src/data/missions-week1-extra.ts',
@@ -1896,6 +1903,252 @@ describe('Checkpoint 4: Cambrian Water (12 Missions, 70 Cases, Expert Difficulty
     });
     for (let i = 1; i < orderedBest.length; i++) {
       expect(orderedBest[i]).not.toBe(orderedBest[i - 1]);
+    }
+  });
+});
+
+describe('Checkpoint 5: Real-World Case Files', () => {
+  it('defines all three real-world Case Files with valid https sources, linked missions, attack steps, and takeaways', () => {
+    expect(CASE_FILES).toHaveLength(3);
+    expect(CASE_FILES.map((cf) => cf.id)).toEqual([
+      'mgm-2023',
+      'midnight-blizzard-2024',
+      'snowflake-unc5537-2024',
+    ]);
+
+    const missionIds = new Set(GAME_DATA.missions.map((m) => m.id));
+    const controlIds = new Set(CONTROLS_CATALOGUE.map((c) => c.id));
+
+    for (const cf of CASE_FILES) {
+      expect(cf.title.trim().length).toBeGreaterThan(10);
+      expect(cf.summary.trim().length).toBeGreaterThan(30);
+      expect(cf.verifiedFacts.length).toBeGreaterThanOrEqual(3);
+      expect(cf.attackPattern.length).toBeGreaterThanOrEqual(3);
+      expect(cf.defensiveTakeaways.length).toBeGreaterThanOrEqual(3);
+      expect(cf.sources.length).toBeGreaterThanOrEqual(2);
+
+      // Linked mission matches an actual playable mission in GAME_DATA
+      expect(missionIds.has(cf.linkedMission.playableMissionId)).toBe(true);
+      const linked = GAME_DATA.missions.find((m) => m.id === cf.linkedMission.playableMissionId)!;
+      expect(linked.planNumber).toBe(cf.linkedMission.planNumber);
+
+      // Attack steps are sequentially numbered starting at 1
+      cf.attackPattern.forEach((step, idx) => {
+        expect(step.step).toBe(idx + 1);
+        expect(step.stage.trim().length).toBeGreaterThan(3);
+        expect(step.detail.trim().length).toBeGreaterThan(15);
+      });
+
+      // Defensive takeaways map cleanly to real Agent Gate controls
+      for (const takeaway of cf.defensiveTakeaways) {
+        expect(takeaway.practice.trim().length).toBeGreaterThan(5);
+        expect(takeaway.gameMapping.trim().length).toBeGreaterThan(15);
+        for (const cid of takeaway.controlIds || []) {
+          expect(controlIds.has(cid)).toBe(true);
+        }
+      }
+
+      // Every source uses https:// with non-empty title & publisher
+      for (const src of cf.sources) {
+        expect(src.url).toMatch(/^https:\/\/[^\s]+$/);
+        expect(src.title.trim().length).toBeGreaterThan(5);
+        expect(src.publisher.trim().length).toBeGreaterThan(2);
+      }
+    }
+
+    // Verify exact mission links & lookup helpers
+    expect(getCaseFileForPlanNumber(3)?.id).toBe('mgm-2023');
+    expect(getCaseFileForMission(4)?.id).toBe('mgm-2023');
+    expect(getCaseFileForPlanNumber(5)?.id).toBe('midnight-blizzard-2024');
+    expect(getCaseFileForMission(5)?.id).toBe('midnight-blizzard-2024');
+    expect(getCaseFileForPlanNumber(11)?.id).toBe('snowflake-unc5537-2024');
+    expect(getCaseFileForMission(11)?.id).toBe('snowflake-unc5537-2024');
+    expect(getCaseFileById('mgm-2023')?.threatActor).toContain('Scattered Spider');
+    expect(getCaseFileById('midnight-blizzard-2024')?.threatActor).toContain('Midnight Blizzard');
+    expect(getCaseFileById('snowflake-unc5537-2024')?.threatActor).toContain('UNC5537');
+  });
+
+  it('marks Case Files as encountered in session state when completing Mission 3, 5, or 11', () => {
+    const completeMission = (engine: GameEngine, missionId: number) => {
+      engine.state.currentMissionId = missionId;
+      engine.state.currentRequestIndex = 0;
+      engine.state.screen = 'desk';
+      engine.resetRequestState();
+
+      const mission = engine.getCurrentMission()!;
+      for (let i = 0; i < mission.requestIds.length; i++) {
+        const req = engine.getCurrentRequest()!;
+        const best = req.options.find((o) => o.grade === 'best')!;
+        engine.checkEvidence('token');
+        engine.makeDecision(best.action);
+        engine.pickReason(best.correctReasonIndex);
+        engine.next();
+      }
+      expect(engine.state.screen).toBe('summary');
+    };
+
+    const engine = new GameEngine();
+    engine.startCampaign('north-quay-payments');
+    expect(engine.state.unlockedCaseFileIds).toEqual([]);
+
+    // Completing Mission 1 does not unlock any Case File
+    completeMission(engine, 1);
+    expect(engine.state.unlockedCaseFileIds).toEqual([]);
+
+    // Completing Mission 3 (playableMissionId: 4) unlocks MGM Resorts 2023
+    completeMission(engine, 4);
+    expect(engine.state.unlockedCaseFileIds).toEqual(['mgm-2023']);
+    expect(engine.isCaseFileUnlocked('mgm-2023')).toBe(true);
+    expect(engine.isCaseFileUnlocked('midnight-blizzard-2024')).toBe(false);
+
+    // Completing Mission 5 (playableMissionId: 5) unlocks Midnight Blizzard 2024
+    completeMission(engine, 5);
+    expect(engine.state.unlockedCaseFileIds).toEqual(['mgm-2023', 'midnight-blizzard-2024']);
+    expect(engine.isCaseFileUnlocked('midnight-blizzard-2024')).toBe(true);
+
+    // Completing Mission 11 (playableMissionId: 11) unlocks Snowflake / UNC5537 2024
+    completeMission(engine, 11);
+    expect(engine.state.unlockedCaseFileIds).toEqual([
+      'mgm-2023',
+      'midnight-blizzard-2024',
+      'snowflake-unc5537-2024',
+    ]);
+    expect(engine.getEncounteredCaseFiles()).toHaveLength(3);
+
+    // Markdown report lists encountered Case Files and public source links
+    const md = engine.generateMarkdownReport();
+    expect(md).toContain('## Real-World Case Files Encountered');
+    expect(md).toContain('MGM Resorts');
+    expect(md).toContain('Midnight Blizzard');
+    expect(md).toContain('Snowflake Customer Accounts');
+    expect(md).toContain('https://');
+  });
+
+  it('tracks encountered Case Files accurately across SVL (MGM only) vs North Quay (all 3) full playthroughs', () => {
+    const svlEngine = new GameEngine();
+    playFullCampaign(
+      svlEngine,
+      (reqId) => {
+        const req = GAME_DATA.requests.find((r) => r.id === reqId)!;
+        return req.options.find((o) => o.grade === 'best')!.action;
+      },
+      true,
+      true,
+      'severn-valley-logistics'
+    );
+    expect(svlEngine.state.unlockedCaseFileIds).toEqual(['mgm-2023']);
+
+    const nqpEngine = new GameEngine();
+    playFullCampaign(
+      nqpEngine,
+      (reqId) => {
+        const req = GAME_DATA.requests.find((r) => r.id === reqId)!;
+        return req.options.find((o) => o.grade === 'best')!.action;
+      },
+      true,
+      true,
+      'north-quay-payments'
+    );
+    expect(nqpEngine.state.unlockedCaseFileIds).toEqual([
+      'mgm-2023',
+      'midnight-blizzard-2024',
+      'snowflake-unc5537-2024',
+    ]);
+  });
+
+  it('supports opening, filtering, and closing Case Files cleanly from Title, Command Centre, Summary, and Report', () => {
+    const engine = new GameEngine();
+
+    // From Title screen
+    expect(engine.state.screen).toBe('title');
+    engine.openCaseFiles();
+    expect(engine.state.screen).toBe('case-files');
+    expect(engine.state.caseFilesReturnScreen).toBe('title');
+    expect(engine.state.selectedCaseFileId).toBeNull();
+
+    engine.selectCaseFile('mgm-2023');
+    expect(engine.state.selectedCaseFileId).toBe('mgm-2023');
+
+    engine.closeCaseFiles();
+    expect(engine.state.screen).toBe('title');
+    expect(engine.state.selectedCaseFileId).toBeNull();
+
+    // From Command Centre
+    engine.startCampaign('severn-valley-logistics');
+    engine.openCaseFiles('midnight-blizzard-2024');
+    expect(engine.state.screen).toBe('case-files');
+    expect(engine.state.caseFilesReturnScreen).toBe('command-centre');
+    expect(engine.state.selectedCaseFileId).toBe('midnight-blizzard-2024');
+    engine.closeCaseFiles();
+    expect(engine.state.screen).toBe('command-centre');
+
+    // From Post-Mission Summary
+    engine.state.screen = 'summary';
+    engine.openCaseFiles('snowflake-unc5537-2024');
+    expect(engine.state.caseFilesReturnScreen).toBe('summary');
+    engine.closeCaseFiles();
+    expect(engine.state.screen).toBe('summary');
+
+    // From Final Report
+    engine.state.screen = 'report';
+    engine.openCaseFiles('mgm-2023');
+    expect(engine.state.caseFilesReturnScreen).toBe('report');
+    engine.closeCaseFiles();
+    expect(engine.state.screen).toBe('report');
+  });
+
+  it('uses plain British English with zero em/en dashes, zero browser storage, and zero network calls', async () => {
+    const fsMod = (await import(/* @vite-ignore */ 'node:' + 'fs')) as {
+      readFileSync: (fileUrl: URL, encoding: string) => string;
+    };
+
+    const caseFilesText = fsMod.readFileSync(
+      new URL('../../src/data/case-files.ts', import.meta.url),
+      'utf-8'
+    );
+    const stateText = fsMod.readFileSync(
+      new URL('../../src/engine/state.ts', import.meta.url),
+      'utf-8'
+    );
+    const appText = fsMod.readFileSync(
+      new URL('../../src/ui/app.ts', import.meta.url),
+      'utf-8'
+    );
+    const cssText = fsMod.readFileSync(
+      new URL('../../src/styles/main.css', import.meta.url),
+      'utf-8'
+    );
+
+    // Zero em/en dashes
+    for (const [label, content] of [
+      ['src/data/case-files.ts', caseFilesText],
+      ['src/engine/state.ts', stateText],
+      ['src/ui/app.ts', appText],
+      ['src/styles/main.css', cssText],
+    ] as const) {
+      expect(content, `Found em/en dash in ${label}`).not.toMatch(/[\u2013\u2014]/);
+    }
+
+    // British English check in case-files.ts (no US spellings in prose)
+    expect(caseFilesText).not.toMatch(/\borganization(s)?\b/i);
+    expect(caseFilesText).not.toMatch(/\bunauthorized\b/i);
+    expect(caseFilesText).not.toMatch(/\benroll(ed|ing)?\b/i);
+    expect(caseFilesText).not.toMatch(/\bdefense\b/i);
+
+    // Zero browser storage APIs or network calls in case-files.ts, state.ts, and app.ts
+    for (const [label, content] of [
+      ['src/data/case-files.ts', caseFilesText],
+      ['src/engine/state.ts', stateText],
+      ['src/ui/app.ts', appText],
+    ] as const) {
+      // Strip single-line comments before checking for API calls
+      const codeOnly = content.replace(/\/\/.*$/gm, '');
+      expect(codeOnly, `Storage call found in ${label}`).not.toMatch(
+        /\b(localStorage|sessionStorage|indexedDB|document\.cookie)\b/
+      );
+      expect(codeOnly, `Network call found in ${label}`).not.toMatch(
+        /\b(fetch\s*\(|XMLHttpRequest|WebSocket|navigator\.sendBeacon)\b/
+      );
     }
   });
 });

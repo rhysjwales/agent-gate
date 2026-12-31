@@ -2665,12 +2665,18 @@
 /* Lead Sub-Navigation Bar */
 .lead-subnav {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.45rem;
   margin-bottom: var(--space-md);
 }
 
-@media (max-width: 560px) {
+@media (max-width: 780px) {
+  .lead-subnav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 420px) {
   .lead-subnav {
     grid-template-columns: 1fr;
   }
@@ -2777,7 +2783,19 @@
 }
 
 .hero-bold .title-actions {
-  max-width: 520px;
+  max-width: 620px;
+}
+
+.btn-case-files {
+  padding: 0.85rem 1.15rem;
+  border-color: var(--color-accent-border);
+  background: var(--color-surface-code);
+  color: var(--color-text);
+}
+
+.btn-case-files:hover {
+  border-color: var(--color-accent);
+  background: var(--color-accent-bg);
 }
 
 .title-meters-card {
@@ -3894,4 +3912,486 @@ button:disabled:active,
 
 .inbox-status {
   flex-shrink: 0;
+}
+
+/* ==========================================================================
+   CHECKPOINT 5: REAL-WORLD CASE FILES
+   ========================================================================== */
+
+.screen-case-files {
+  max-width: 980px;
+  margin: 0.5rem auto 2.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+.case-intro-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.case-progress-pill {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 0.28rem 0.68rem;
+  border-radius: var(--game-radius-pill);
+  background: var(--color-surface-code);
+  border: 1px solid var(--color-border-strong);
+  color: var(--color-text-soft);
+}
+
+.case-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.case-switch-btn {
+  min-height: 44px;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.84rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-control);
+  color: var(--color-text);
+}
+
+.case-switch-btn.active {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.case-switch-btn.active:hover {
+  background: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
+  color: var(--color-on-accent);
+}
+
+.case-switch-code {
+  font-size: 0.72rem;
+  font-weight: 700;
+  opacity: 0.88;
+}
+
+.case-dot-encountered {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-trust-bar);
+  flex-shrink: 0;
+}
+
+.case-switch-btn.active .case-dot-encountered {
+  background: var(--color-on-accent);
+}
+
+.case-dossier-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+}
+
+.case-dossier-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-top: 4px solid var(--color-accent-bright);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.case-dossier-card.encountered {
+  border-color: var(--color-trust-border);
+  border-top-color: var(--color-trust-bar);
+}
+
+.case-dossier-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.case-dossier-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.case-code-pill,
+.case-date-pill,
+.case-actor-pill {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--game-radius-pill);
+  white-space: nowrap;
+}
+
+.case-code-pill {
+  background: var(--color-accent-bg);
+  border: 1px solid var(--color-accent-border);
+  color: var(--color-accent-bright);
+}
+
+.case-date-pill {
+  background: var(--color-surface-code);
+  border: 1px solid var(--color-border-strong);
+  color: var(--color-text-soft);
+}
+
+.case-actor-pill {
+  background: var(--color-risk-bg);
+  border: 1px solid var(--color-risk-border);
+  color: var(--color-risk);
+}
+
+.case-status-pill {
+  font-family: var(--game-font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 0.22rem 0.6rem;
+  border-radius: var(--game-radius-pill);
+  white-space: nowrap;
+}
+
+.case-status-pill.encountered {
+  background: var(--color-trust-bg);
+  border: 1px solid var(--color-trust-border);
+  color: var(--color-trust);
+}
+
+.case-status-pill.reference {
+  background: var(--color-surface-code);
+  border: 1px solid var(--color-border-strong);
+  color: var(--color-text-muted);
+}
+
+.case-dossier-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.case-dossier-title {
+  font-size: clamp(1.25rem, 3.6vw, 1.6rem);
+}
+
+.case-dossier-subtitle {
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+
+.case-dossier-summary {
+  font-size: 0.96rem;
+  color: var(--color-text);
+  line-height: 1.55;
+}
+
+.case-mission-link-box {
+  background: var(--color-accent-bg);
+  border: 1px solid var(--color-accent-border);
+  border-left: 4px solid var(--color-accent-bright);
+  border-radius: var(--radius-sm);
+  padding: 0.75rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+}
+
+.case-mission-link-text {
+  font-size: 0.88rem;
+  color: var(--color-text);
+  line-height: 1.5;
+}
+
+.case-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.case-section-heading {
+  font-size: 1rem;
+  color: var(--color-text);
+}
+
+.case-facts-list {
+  margin-left: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  font-size: 0.92rem;
+  color: var(--color-text-soft);
+  line-height: 1.52;
+}
+
+.attack-flow-grid {
+  list-style: none;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.65rem;
+}
+
+@media (min-width: 680px) {
+  .attack-flow-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.attack-step-card {
+  background: var(--color-surface-code);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 0.75rem 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.attack-step-num {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--color-accent-bright);
+}
+
+.attack-step-stage {
+  font-size: 0.94rem;
+  color: var(--color-text);
+}
+
+.attack-step-detail {
+  font-size: 0.85rem;
+  color: var(--color-text-soft);
+  line-height: 1.48;
+}
+
+.takeaways-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.65rem;
+}
+
+@media (min-width: 720px) {
+  .takeaways-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.takeaway-card {
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-trust-bar);
+  border-radius: var(--radius-sm);
+  padding: 0.75rem 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.takeaway-practice {
+  font-size: 0.92rem;
+  color: var(--color-text);
+}
+
+.takeaway-mapping {
+  font-size: 0.84rem;
+  color: var(--color-text-soft);
+  line-height: 1.48;
+}
+
+.case-control-chip {
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.18rem 0.5rem;
+  border-radius: var(--game-radius-pill);
+  background: var(--color-trust-bg);
+  border: 1px solid var(--color-trust-border);
+  color: var(--color-trust);
+}
+
+.case-sources-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.case-source-item {
+  background: var(--color-surface-code);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 0.55rem 0.8rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.case-source-link {
+  font-weight: 600;
+  font-size: 0.9rem;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.case-source-meta {
+  font-size: 0.74rem;
+  color: var(--color-text-muted);
+}
+
+/* Post-Mission Callout & Report Cards */
+.case-file-callout {
+  background: var(--color-surface-code);
+  border: 1px solid var(--color-accent-border);
+  border-left: 4px solid var(--color-accent-bright);
+  border-radius: var(--radius-md);
+  padding: 0.95rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.case-file-callout-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.case-file-callout-title {
+  font-size: 1.04rem;
+  color: var(--color-text);
+}
+
+.case-file-callout-body {
+  font-size: 0.88rem;
+  color: var(--color-text-soft);
+  line-height: 1.5;
+}
+
+.case-report-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+  margin-top: 0.45rem;
+}
+
+@media (min-width: 760px) {
+  .case-report-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.case-report-card {
+  background: var(--color-surface-code);
+  border: 1px solid var(--color-border);
+  border-top: 3px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.case-report-card.encountered {
+  border-color: var(--color-trust-border);
+  border-top-color: var(--color-trust-bar);
+}
+
+.case-report-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+
+.case-report-title {
+  font-size: 0.98rem;
+}
+
+.case-report-summary {
+  font-size: 0.84rem;
+  color: var(--color-text-soft);
+  line-height: 1.48;
+}
+
+.case-report-actions {
+  margin-top: auto;
+  padding-top: 0.3rem;
+}
+
+.case-report-actions button {
+  width: 100%;
+}
+
+/* Command Centre Case Files Mini List & Map Chip */
+.case-mini-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.case-mini-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.6rem 0.75rem;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 0.2rem;
+  background: var(--color-surface-code);
+  border: 1px solid var(--color-border);
+}
+
+.case-mini-btn.encountered {
+  border-color: var(--color-trust-border);
+  background: var(--color-trust-bg);
+}
+
+.case-mini-top {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  font-size: 0.86rem;
+}
+
+.map-case-link {
+  margin-top: 0.35rem;
+  min-height: 44px;
+  width: 100%;
+  padding: 0.32rem 0.6rem;
+  font-family: var(--game-font-mono);
+  font-size: 0.72rem;
+  justify-content: flex-start;
+  background: var(--color-surface);
+  border: 1px solid var(--color-accent-border);
+  color: var(--color-accent-bright);
+}
+
+.map-case-link.encountered {
+  border-color: var(--color-trust-border);
+  background: var(--color-trust-bg);
+  color: var(--color-trust);
 }

@@ -68,6 +68,51 @@ export type ControlId =
   | 'secrets-scanning'
   | 'agent-permission-guardrails';
 
+export type CaseFileId =
+  | 'mgm-2023'
+  | 'midnight-blizzard-2024'
+  | 'snowflake-unc5537-2024';
+
+export interface CaseFileAttackStep {
+  step: number;
+  stage: string;
+  detail: string;
+}
+
+export interface CaseFileTakeaway {
+  practice: string;
+  gameMapping: string;
+  controlIds?: ControlId[];
+}
+
+export interface CaseFileSource {
+  title: string;
+  publisher: string;
+  publishedDate: string;
+  url: string;
+}
+
+export interface CaseFile {
+  id: CaseFileId;
+  code: string;
+  title: string;
+  organisation: string;
+  dateLabel: string;
+  threatActor: string;
+  attackTheme: string;
+  summary: string;
+  linkedMission: {
+    planNumber: number;
+    playableMissionId: number;
+    missionTitle: string;
+    connectionNote: string;
+  };
+  verifiedFacts: string[];
+  attackPattern: CaseFileAttackStep[];
+  defensiveTakeaways: CaseFileTakeaway[];
+  sources: CaseFileSource[];
+}
+
 export type FocusAreaId =
   | 'agent-scopes'
   | 'ticket-triage'

@@ -20,7 +20,12 @@ import {
   getCampaignMapForCompany,
 } from '../data/companies';
 import { CONTROLS_CATALOGUE, getControlById } from '../data/controls';
-import { DecisionGrade, Request, TokenData } from '../data/types';
+import {
+  CASE_FILES,
+  getCaseFileForMission,
+  getCaseFileForPlanNumber,
+} from '../data/case-files';
+import { CaseFile, DecisionGrade, Request, TokenData } from '../data/types';
 
 export class App {
   engine: GameEngine;
@@ -77,7 +82,21 @@ export class App {
     clear(this.root);
 
     const screen = this.engine.state.screen;
-    if (screen !== 'title' && screen !== 'breach' && screen !== 'companies') {
+    const returnScreen = this.engine.state.caseFilesReturnScreen;
+    const isCaseFilesFromMenu =
+      screen === 'case-files' && (returnScreen === 'title' || returnScreen === 'companies');
+    const isCaseFilesFromHub =
+      screen === 'case-files' &&
+      (returnScreen === 'command-centre' ||
+        returnScreen === 'policy-board' ||
+        returnScreen === 'team-controls');
+
+    if (
+      screen !== 'title' &&
+      screen !== 'breach' &&
+      screen !== 'companies' &&
+      !isCaseFilesFromMenu
+    ) {
       this.root.appendChild(this.renderHeader());
     }
 
@@ -88,14 +107,18 @@ export class App {
       this.showGuideDrawer &&
       screen !== 'title' &&
       screen !== 'companies' &&
-      screen !== 'breach'
+      screen !== 'breach' &&
+      !isCaseFilesFromMenu
     ) {
       container.appendChild(this.renderGuideDrawer());
     }
 
     if (
       this.engine.state.mode === 'campaign' &&
-      (screen === 'command-centre' || screen === 'policy-board' || screen === 'team-controls')
+      (screen === 'command-centre' ||
+        screen === 'policy-board' ||
+        screen === 'team-controls' ||
+        isCaseFilesFromHub)
     ) {
       container.appendChild(this.renderLeadSubNav());
     }
@@ -124,6 +147,9 @@ export class App {
         break;
       case 'team-controls':
         container.appendChild(this.renderTeamControls());
+        break;
+      case 'case-files':
+        container.appendChild(this.renderCaseFiles(isCaseFilesFromMenu, isCaseFilesFromHub));
         break;
       case 'briefing':
         container.appendChild(this.renderBriefing());
@@ -654,6 +680,7 @@ export class App {
       companyPolicyIds.has(id as typeof companyPolicyAreas[number]['id'])
     ).length;
     const controlsCount = this.engine.state.ownedControls.length;
+    const unlockedCaseCount = this.engine.state.unlockedCaseFileIds.length;
 
     return el('nav', { className: 'lead-subnav', 'aria-label': 'Home views' }, [
       el(
@@ -694,6 +721,19 @@ export class App {
           },
         },
         [`Team & Tools (${this.engine.state.budgetCredits} cr, ${controlsCount})`]
+      ),
+      el(
+        'button',
+        {
+          type: 'button',
+          className: `subnav-btn ${screen === 'case-files' ? 'active' : ''}`.trim(),
+          'aria-current': screen === 'case-files' ? 'page' : undefined,
+          onclick: () => {
+            this.engine.openCaseFiles(null);
+            this.render();
+          },
+        },
+        [`Case Files (${unlockedCaseCount}/${CASE_FILES.length})`]
       ),
     ]);
   }
@@ -919,9 +959,21 @@ export class App {
             },
             ['Recruiter Mode']
           ),
+          el(
+            'button',
+            {
+              type: 'button',
+              className: 'btn-case-files',
+              onclick: () => {
+                this.engine.openCaseFiles(null);
+                this.render();
+              },
+            },
+            ['Case Files']
+          ),
         ]),
         el('p', { className: 'btn-sub' }, [
-          'Recruiter Mode: a 2-minute tour with 3 live cases at Severn Valley Logistics and a summary of skills shown.',
+          'Recruiter Mode: a 2-minute tour with 3 live cases. Case Files: 3 real-world identity incidents (MGM 2023, Midnight Blizzard 2024, Snowflake 2024) linked to public sources.',
         ]),
 
         el('div', { className: 'role-dossier' }, [
@@ -1315,6 +1367,10 @@ export class App {
                     const isNext = playableId !== undefined && playableId === nextMissionInWeekId;
                     const cls = isDone ? 'done' : isNext ? 'next' : 'queued';
                     const badge = isDone ? 'Done' : isNext ? 'Up Next' : `Week ${week}`;
+                    const linkedCase = getCaseFileForPlanNumber(m.planNumber);
+                    const caseEncountered = linkedCase
+                      ? this.engine.isCaseFileUnlocked(linkedCase.id)
+                      : false;
 
                     return el('div', { className: `map-mission-tile ${cls}` }, [
                       el('div', { className: 'map-mission-top' }, [
@@ -1323,6 +1379,24 @@ export class App {
                       ]),
                       el('strong', { className: 'map-mission-title' }, [m.title]),
                       el('span', { className: 'map-mission-goal' }, [m.shortGoal]),
+                      linkedCase
+                        ? el(
+                            'button',
+                            {
+                              type: 'button',
+                              className: `map-case-link ${caseEncountered ? 'encountered' : ''}`.trim(),
+                              onclick: () => {
+                                this.engine.openCaseFiles(linkedCase.id);
+                                this.render();
+                              },
+                            },
+                            [
+                              caseEncountered
+                                ? `Case File: ${linkedCase.code} (Encountered)`
+                                : `Case File: ${linkedCase.code}`,
+                            ]
+                          )
+                        : null,
                     ]);
                   })
                 ),
@@ -1444,6 +1518,58 @@ export class App {
                 el('span', { className: 'mini-sub' }, [p.note]),
               ])
             )
+          ),
+        ]),
+
+        el('section', { className: 'command-card' }, [
+          el('div', { className: 'command-card-head' }, [
+            el('h2', { className: 'card-heading' }, ['Real-World Case Files']),
+            el('span', { className: 'mono', style: 'font-size: 0.74rem; color: var(--color-text-muted);' }, [
+              `${this.engine.state.unlockedCaseFileIds.length}/${CASE_FILES.length} encountered`,
+            ]),
+          ]),
+          el(
+            'div',
+            { className: 'case-mini-list' },
+            CASE_FILES.map((cf) => {
+              const encountered = this.engine.isCaseFileUnlocked(cf.id);
+              return el(
+                'button',
+                {
+                  type: 'button',
+                  className: `case-mini-btn ${encountered ? 'encountered' : ''}`.trim(),
+                  onclick: () => {
+                    this.engine.openCaseFiles(cf.id);
+                    this.render();
+                  },
+                },
+                [
+                  el('span', { className: 'case-mini-top' }, [
+                    el('strong', {}, [cf.title]),
+                    el(
+                      'span',
+                      { className: `case-status-pill ${encountered ? 'encountered' : 'reference'}` },
+                      [encountered ? 'Encountered' : 'Reference']
+                    ),
+                  ]),
+                  el('span', { className: 'mini-sub' }, [
+                    `${cf.dateLabel} | Linked to Mission ${cf.linkedMission.planNumber}`,
+                  ]),
+                ]
+              );
+            })
+          ),
+          el(
+            'button',
+            {
+              type: 'button',
+              className: 'ghost',
+              onclick: () => {
+                this.engine.openCaseFiles(null);
+                this.render();
+              },
+            },
+            ['Open All Case Files']
           ),
         ]),
 
@@ -2883,6 +3009,8 @@ export class App {
           ]),
         ]),
 
+        this.renderRelatedCaseFileCallout(getCaseFileForMission(4)!, false),
+
         el('div', { className: 'screen-actions' }, [
           el(
             'button',
@@ -2959,6 +3087,10 @@ export class App {
           ]);
         }),
       ]),
+
+      mission && getCaseFileForMission(mission.id)
+        ? this.renderRelatedCaseFileCallout(getCaseFileForMission(mission.id)!, true)
+        : null,
 
       el('div', { className: 'screen-actions' }, [
         el(
@@ -3243,6 +3375,54 @@ export class App {
       ]),
 
       el('section', { className: 'report-section' }, [
+        el('div', { className: 'command-card-head' }, [
+          el('h2', {}, ['Real-World Case Files']),
+          el('span', { className: 'mono', style: 'font-size: 0.76rem; color: var(--color-text-muted);' }, [
+            `${this.engine.state.unlockedCaseFileIds.length}/${CASE_FILES.length} encountered in campaign`,
+          ]),
+        ]),
+        el('p', { className: 'mini-sub' }, [
+          'Explore the three verified real-world identity incidents behind Agent Gate\'s missions, complete with attack breakdowns and public sources.',
+        ]),
+        el(
+          'div',
+          { className: 'case-report-grid' },
+          CASE_FILES.map((cf) => {
+            const encountered = this.engine.isCaseFileUnlocked(cf.id);
+            return el('article', { className: `case-report-card ${encountered ? 'encountered' : ''}`.trim() }, [
+              el('div', { className: 'case-report-top' }, [
+                el('span', { className: 'mono case-code-pill' }, [`${cf.code} // ${cf.dateLabel}`]),
+                el(
+                  'span',
+                  { className: `case-status-pill ${encountered ? 'encountered' : 'reference'}` },
+                  [encountered ? 'Encountered in Campaign' : 'Reference Briefing']
+                ),
+              ]),
+              el('h3', { className: 'case-report-title' }, [cf.title]),
+              el('p', { className: 'mini-sub' }, [
+                `Linked to Mission ${cf.linkedMission.planNumber}: ${cf.linkedMission.missionTitle} (${cf.threatActor})`,
+              ]),
+              el('p', { className: 'case-report-summary' }, [cf.summary]),
+              el('div', { className: 'case-report-actions' }, [
+                el(
+                  'button',
+                  {
+                    type: 'button',
+                    className: encountered ? 'primary btn-compact' : 'ghost btn-compact',
+                    onclick: () => {
+                      this.engine.openCaseFiles(cf.id);
+                      this.render();
+                    },
+                  },
+                  ['Read Case File']
+                ),
+              ]),
+            ]);
+          })
+        ),
+      ]),
+
+      el('section', { className: 'report-section' }, [
         el('h2', {}, ['Case-by-Case Breakdown']),
         ...Array.from(missionsMap.entries()).map(([mId, mDecisions]) => {
           const mission = this.engine.getMission(mId);
@@ -3381,6 +3561,324 @@ export class App {
             },
           },
           ['View Report']
+        ),
+      ]),
+    ]);
+  }
+
+  // =========================================================================
+  // SCREEN: REAL-WORLD CASE FILES
+  // =========================================================================
+
+  renderRelatedCaseFileCallout(cf: CaseFile, isEncounteredInCampaign: boolean) {
+    return el('aside', { className: 'case-file-callout', 'aria-label': `Related case file: ${cf.title}` }, [
+      el('div', { className: 'case-file-callout-top' }, [
+        el('span', { className: 'console-eyebrow' }, [`Real-World Case File // ${cf.code}`]),
+        el(
+          'span',
+          { className: `case-status-pill ${isEncounteredInCampaign ? 'encountered' : 'reference'}` },
+          [isEncounteredInCampaign ? 'Encountered in Campaign' : 'Reference Briefing']
+        ),
+      ]),
+      el('h3', { className: 'case-file-callout-title' }, [
+        `Related Real-World Case File: ${cf.title} (${cf.dateLabel})`,
+      ]),
+      el('p', { className: 'case-file-callout-body' }, [cf.linkedMission.connectionNote]),
+      el('div', { className: 'screen-actions' }, [
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'primary btn-compact',
+            onclick: () => {
+              this.engine.openCaseFiles(cf.id);
+              this.render();
+            },
+          },
+          ['Read Case File']
+        ),
+        !isEncounteredInCampaign
+          ? el(
+              'button',
+              {
+                type: 'button',
+                className: 'ghost btn-compact',
+                onclick: () => {
+                  this.engine.openCaseFiles(null);
+                  this.render();
+                },
+              },
+              ['Browse All 3 Case Files']
+            )
+          : null,
+      ]),
+    ]);
+  }
+
+  getCaseFilesBackLabel(): string {
+    switch (this.engine.state.caseFilesReturnScreen) {
+      case 'title':
+        return 'Back to Title';
+      case 'companies':
+        return 'Back to Company Select';
+      case 'summary':
+        return 'Back to Mission Summary';
+      case 'report':
+        return 'Back to Final Report';
+      case 'policy-board':
+        return 'Back to Company Rules';
+      case 'team-controls':
+        return 'Back to Team & Tools';
+      default:
+        return 'Back to Home Desk';
+    }
+  }
+
+  renderCaseFiles(isFromMenu: boolean, isFromHub: boolean) {
+    const selectedId = this.engine.state.selectedCaseFileId;
+    const unlockedCount = this.engine.state.unlockedCaseFileIds.length;
+    const visibleFiles = selectedId
+      ? CASE_FILES.filter((cf) => cf.id === selectedId)
+      : CASE_FILES;
+    const backLabel = this.getCaseFilesBackLabel();
+
+    return el('div', { className: 'screen-case-files' }, [
+      isFromMenu
+        ? el('div', { className: 'title-topbar' }, [
+            el(
+              'button',
+              {
+                type: 'button',
+                className: 'ghost',
+                onclick: () => {
+                  this.engine.closeCaseFiles();
+                  this.render();
+                },
+              },
+              [backLabel]
+            ),
+            el(
+              'button',
+              {
+                type: 'button',
+                className: 'theme-toggle',
+                'data-theme-toggle': 'long',
+                'aria-label': `Switch to ${this.theme === 'dark' ? 'light' : 'dark'} theme`,
+                onclick: () => this.toggleTheme(),
+              },
+              [this.theme === 'dark' ? 'Light Theme' : 'Dark Theme']
+            ),
+          ])
+        : !isFromHub
+          ? el('div', { className: 'title-topbar' }, [
+              el(
+                'button',
+                {
+                  type: 'button',
+                  className: 'ghost',
+                  onclick: () => {
+                    this.engine.closeCaseFiles();
+                    this.render();
+                  },
+                },
+                [backLabel]
+              ),
+            ])
+          : null,
+
+      el('div', { className: 'section-intro' }, [
+        el('div', { className: 'case-intro-badges' }, [
+          el('span', { className: 'console-eyebrow' }, ['Real-World Intelligence // Public Sources']),
+          el('span', { className: 'case-progress-pill mono' }, [
+            `${unlockedCount} of ${CASE_FILES.length} encountered in campaign`,
+          ]),
+        ]),
+        el('h1', { className: 'page-heading' }, ['Case Files']),
+        el('p', { className: 'briefing-text' }, [
+          'Three real-world identity incidents that shaped Agent Gate\'s missions, written from verified public reporting with attack breakdowns, practical defences, and source links. All 3 Case Files are open to read at any time, and completing Missions 3, 5, or 11 highlights them as encountered in your campaign.',
+        ]),
+      ]),
+
+      el('div', { className: 'case-switcher', role: 'group', 'aria-label': 'Filter case files' }, [
+        el(
+          'button',
+          {
+            type: 'button',
+            className: `case-switch-btn ${selectedId === null ? 'active' : ''}`.trim(),
+            'aria-pressed': String(selectedId === null),
+            onclick: () => {
+              this.engine.selectCaseFile(null);
+              this.render();
+            },
+          },
+          [`All ${CASE_FILES.length} Case Files`]
+        ),
+        ...CASE_FILES.map((cf) => {
+          const isActive = selectedId === cf.id;
+          const encountered = this.engine.isCaseFileUnlocked(cf.id);
+          return el(
+            'button',
+            {
+              type: 'button',
+              className: `case-switch-btn ${isActive ? 'active' : ''} ${encountered ? 'encountered' : ''}`.trim(),
+              'aria-pressed': String(isActive),
+              onclick: () => {
+                this.engine.selectCaseFile(cf.id);
+                this.render();
+              },
+            },
+            [
+              el('span', { className: 'mono case-switch-code' }, [cf.code]),
+              el('span', {}, [cf.title.split(' - ')[0]]),
+              encountered
+                ? el('span', { className: 'case-dot-encountered', title: 'Encountered in Campaign', 'aria-label': 'Encountered in Campaign' })
+                : null,
+            ]
+          );
+        }),
+      ]),
+
+      el(
+        'div',
+        { className: 'case-dossier-list' },
+        visibleFiles.map((cf) => this.renderCaseFileCard(cf))
+      ),
+
+      el('div', { className: 'screen-actions' }, [
+        selectedId !== null
+          ? el(
+              'button',
+              {
+                type: 'button',
+                onclick: () => {
+                  this.engine.selectCaseFile(null);
+                  this.render();
+                },
+              },
+              ['Show All 3 Case Files']
+            )
+          : null,
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'primary',
+            onclick: () => {
+              this.engine.closeCaseFiles();
+              this.render();
+            },
+          },
+          [backLabel]
+        ),
+      ]),
+    ]);
+  }
+
+  renderCaseFileCard(cf: CaseFile) {
+    const encountered = this.engine.isCaseFileUnlocked(cf.id);
+
+    return el('article', { className: `case-dossier-card ${encountered ? 'encountered' : ''}`.trim() }, [
+      el('div', { className: 'case-dossier-head' }, [
+        el('div', { className: 'case-dossier-meta' }, [
+          el('span', { className: 'mono case-code-pill' }, [cf.code]),
+          el('span', { className: 'mono case-date-pill' }, [cf.dateLabel]),
+          el('span', { className: 'mono case-actor-pill' }, [cf.threatActor]),
+        ]),
+        el(
+          'span',
+          { className: `case-status-pill ${encountered ? 'encountered' : 'reference'}` },
+          [encountered ? 'Encountered in Campaign' : 'Reference Briefing']
+        ),
+      ]),
+
+      el('div', { className: 'case-dossier-titles' }, [
+        el('h2', { className: 'case-dossier-title' }, [cf.title]),
+        el('p', { className: 'case-dossier-subtitle' }, [
+          `${cf.organisation} | ${cf.attackTheme}`,
+        ]),
+      ]),
+
+      el('p', { className: 'case-dossier-summary' }, [cf.summary]),
+
+      el('div', { className: 'case-mission-link-box' }, [
+        el('span', { className: 'ev-k' }, [
+          `Linked Agent Gate Mission: Mission ${cf.linkedMission.planNumber} - ${cf.linkedMission.missionTitle}`,
+        ]),
+        el('p', { className: 'case-mission-link-text' }, [cf.linkedMission.connectionNote]),
+      ]),
+
+      el('div', { className: 'case-block' }, [
+        el('h3', { className: 'case-section-heading' }, ['Verified Public Facts']),
+        el(
+          'ul',
+          { className: 'case-facts-list' },
+          cf.verifiedFacts.map((fact) => el('li', {}, [fact]))
+        ),
+      ]),
+
+      el('div', { className: 'case-block' }, [
+        el('h3', { className: 'case-section-heading' }, ['Attack Pattern Breakdown']),
+        el(
+          'ol',
+          { className: 'attack-flow-grid' },
+          cf.attackPattern.map((stage) =>
+            el('li', { className: 'attack-step-card' }, [
+              el('span', { className: 'attack-step-num mono' }, [`Step ${stage.step}`]),
+              el('strong', { className: 'attack-step-stage' }, [stage.stage]),
+              el('p', { className: 'attack-step-detail' }, [stage.detail]),
+            ])
+          )
+        ),
+      ]),
+
+      el('div', { className: 'case-block' }, [
+        el('h3', { className: 'case-section-heading' }, ['Defensive Takeaways Mapped to Agent Gate']),
+        el(
+          'div',
+          { className: 'takeaways-grid' },
+          cf.defensiveTakeaways.map((item) =>
+            el('div', { className: 'takeaway-card' }, [
+              el('strong', { className: 'takeaway-practice' }, [item.practice]),
+              el('p', { className: 'takeaway-mapping' }, [item.gameMapping]),
+              item.controlIds && item.controlIds.length > 0
+                ? el(
+                    'div',
+                    { className: 'chip-row' },
+                    item.controlIds.map((cid) => {
+                      const ctrl = getControlById(cid);
+                      return el('span', { className: 'case-control-chip mono' }, [
+                        ctrl ? ctrl.name : cid,
+                      ]);
+                    })
+                  )
+                : null,
+            ])
+          )
+        ),
+      ]),
+
+      el('div', { className: 'case-block' }, [
+        el('h3', { className: 'case-section-heading' }, ['Public Sources']),
+        el(
+          'ul',
+          { className: 'case-sources-list' },
+          cf.sources.map((src) =>
+            el('li', { className: 'case-source-item' }, [
+              el(
+                'a',
+                {
+                  href: src.url,
+                  target: '_blank',
+                  rel: 'noopener noreferrer',
+                  className: 'case-source-link',
+                },
+                [src.title]
+              ),
+              el('span', { className: 'case-source-meta mono' }, [
+                `${src.publisher} (${src.publishedDate})`,
+              ]),
+            ])
+          )
         ),
       ]),
     ]);
