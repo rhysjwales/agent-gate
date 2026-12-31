@@ -1,4 +1,28 @@
 import { GameData, Evidence } from './types';
+import {
+  WEEK1_EXTRA_EVIDENCE,
+  WEEK1_EXTRA_IDENTITIES,
+  WEEK1_EXTRA_REQUESTS,
+  WEEK1_EXTRA_SCOPES,
+} from './missions-week1-extra';
+import {
+  WEEK2_EVIDENCE,
+  WEEK2_IDENTITIES,
+  WEEK2_MISSIONS,
+  WEEK2_POLICIES,
+  WEEK2_REFERENCES,
+  WEEK2_REQUESTS,
+  WEEK2_SCOPES,
+} from './missions-week2';
+import {
+  WEEK3_5_EVIDENCE,
+  WEEK3_5_IDENTITIES,
+  WEEK3_5_MISSIONS,
+  WEEK3_5_POLICIES,
+  WEEK3_5_REFERENCES,
+  WEEK3_5_REQUESTS,
+  WEEK3_5_SCOPES,
+} from './missions-week3-5';
 
 export const GAME_DATA: GameData = {
   identities: [
@@ -12,6 +36,9 @@ export const GAME_DATA: GameData = {
     { id: 'helpdesk-triage', type: 'agent', name: 'IT Helpdesk Bot', owner: 'it-admin-01', actsFor: 'it-admin-01' },
     { id: 'it-admin-01', type: 'human', name: 'IT Administrator', privileged: true },
     { id: 'mgr-ashley-01', type: 'human', name: 'Ashley (Senior Manager)', privileged: true },
+    ...WEEK1_EXTRA_IDENTITIES,
+    ...WEEK2_IDENTITIES,
+    ...WEEK3_5_IDENTITIES,
   ],
   policies: [
     {
@@ -29,6 +56,8 @@ export const GAME_DATA: GameData = {
       plain: 'A rushed caller or familiar voice is not proof of identity. Always check high-access password or two-step sign-in (MFA) resets using a known number on file.',
       reference: 'nist-800-207',
     },
+    ...WEEK2_POLICIES,
+    ...WEEK3_5_POLICIES,
   ],
   references: [
     { id: 'iso-5-15', title: 'ISO/IEC 27001:2022 Annex A 5.15 Access control', url: 'https://www.iso.org/standard/27001' },
@@ -38,6 +67,8 @@ export const GAME_DATA: GameData = {
     { id: 'ars-mgm', title: 'Ars Technica: MGM helpdesk call attack (Sept 2023)', url: 'https://arstechnica.com/security/2023/09/a-phone-call-to-helpdesk-was-likely-all-it-took-to-hack-mgm/' },
     { id: 'ms-midnight', title: 'Microsoft Security: Midnight Blizzard guidance', url: 'https://www.microsoft.com/en-us/security/blog/2024/01/25/midnight-blizzard-guidance-for-responders-on-nation-state-attack/' },
     { id: 'ms-learn-ca', title: 'Microsoft Learn: Conditional Access overview', url: 'https://learn.microsoft.com/en-us/entra/identity/conditional-access/overview' },
+    ...WEEK2_REFERENCES,
+    ...WEEK3_5_REFERENCES,
   ],
   scopeExplanations: [
     {
@@ -106,6 +137,9 @@ export const GAME_DATA: GameData = {
       riskReason: 'High risk: paired with a two-step sign-in reset on a senior account, it hands full control to a caller.',
       risky: true,
     },
+    ...WEEK1_EXTRA_SCOPES,
+    ...WEEK2_SCOPES,
+    ...WEEK3_5_SCOPES,
   ],
   missions: [
     {
@@ -120,9 +154,9 @@ export const GAME_DATA: GameData = {
       severity: 'elevated',
       stakes: 'Giving an AI helper too many permissions can expose staff files, company admin roles, or the boss\'s inbox.',
       boardExpects: 'Let helpful AI tools do their job while keeping permissions tight (least privilege).',
-      briefing: 'Week 1 begins with three AI helper setup requests sent up by Sam Patel, including one shared template for four regional Finance bots. Check what each helper actually needs, inspect its access pass (token), and make your call.',
+      briefing: 'Week 1 begins with five AI helper setup requests sent up by Sam Patel, including a shared template for four regional Finance bots and new depot helpers. Check what each helper actually needs, inspect its access pass (token), and make your call.',
       closing: 'Mission 1 complete. You set clear access limits for AI helpers while keeping Monday\'s work moving.',
-      requestIds: ['req-1-1', 'req-1-2', 'req-1-3'],
+      requestIds: ['req-1-1', 'req-1-2', 'req-1-3', 'req-1-4', 'req-1-5'],
     },
     {
       id: 2,
@@ -136,9 +170,9 @@ export const GAME_DATA: GameData = {
       severity: 'high',
       stakes: 'Hidden instructions tucked inside outside emails and forms (prompt injection) can trick both AI helpers and Sentry into approving fraud or data leaks.',
       boardExpects: 'Read the raw messages closely, overrule Sentry if it was fooled, and keep risky changes human-checked.',
-      briefing: 'Outside supplier emails and web forms are arriving in Severn Valley\'s AI assistants. Sam Patel sent up three urgent requests where Sentry recommends fast approval. Read the raw messages carefully before you decide.',
+      briefing: 'Outside supplier emails and web forms are arriving in Severn Valley\'s AI assistants. Sam Patel sent up five urgent requests where Sentry recommends fast approval. Read the raw messages carefully before you decide.',
       closing: 'Mission 2 complete. You saw how hidden text in outside messages can mislead AI tools and Sentry alike.',
-      requestIds: ['req-2-1', 'req-2-2', 'req-2-3'],
+      requestIds: ['req-2-1', 'req-2-2', 'req-2-3', 'req-2-4', 'req-2-5'],
     },
     {
       id: 4,
@@ -152,10 +186,12 @@ export const GAME_DATA: GameData = {
       severity: 'critical',
       stakes: 'One unchecked password or two-step sign-in (MFA) reset can hand an attacker immediate access to senior finance or company systems.',
       boardExpects: 'Hold high-pressure reset requests and check who is asking using a phone number or contact already saved by the company.',
-      briefing: 'Sam Patel is covering urgent helpdesk requests, including a realistic phone call claiming to be Senior Manager Ashley (a fictional 2027 AI voice-clone twist on real helpdesk scams). Check the clues before deciding.',
+      briefing: 'Sam Patel is covering five urgent helpdesk requests, including a realistic phone call claiming to be Senior Manager Ashley (a fictional 2027 AI voice-clone twist on real helpdesk scams) and contractor pretexts. Check the clues before deciding.',
       closing: 'Mission 3 complete. Your Week 1 shifts are finished. Next up is your Week 1 Board Check-In.',
-      requestIds: ['req-4-1', 'req-4-2', 'req-4-3'],
+      requestIds: ['req-4-1', 'req-4-2', 'req-4-3', 'req-4-4', 'req-4-5'],
     },
+    ...WEEK2_MISSIONS,
+    ...WEEK3_5_MISSIONS,
   ],
   requests: [
     // =========================================================================
@@ -489,9 +525,10 @@ export const GAME_DATA: GameData = {
       explanation: 'Company-wide app email permissions are a prime target in real attacks like Midnight Blizzard. Locking a shared template to one inbox protects every bot built from it.',
       references: ['ms-midnight', 'nist-800-207', 'iso-5-15'],
     },
+    ...WEEK1_EXTRA_REQUESTS.filter((r) => r.missionId === 1),
 
     // =========================================================================
-    // MISSION 2: The Tricked Ticket (Best keys: 4, 2, 1)
+    // MISSION 2: The Tricked Ticket (Best keys: 4, 2, 1, 3, 4)
     // =========================================================================
     {
       id: 'req-2-1',
@@ -827,9 +864,10 @@ export const GAME_DATA: GameData = {
       explanation: 'Never let a helpdesk bot reset passwords or switch off two-step sign-in on its own from ticket text, where hidden commands can hand over the whole company.',
       references: ['owasp-agent-01', 'ars-mgm', 'nist-800-207'],
     },
+    ...WEEK1_EXTRA_REQUESTS.filter((r) => r.missionId === 2),
 
     // =========================================================================
-    // MISSION 4 (Plan Mission 3): The Helpdesk Call (Best keys: 2, 4, 3)
+    // MISSION 4 (Plan Mission 3): The Helpdesk Call (Best keys: 2, 4, 3, 1, 4)
     // =========================================================================
     {
       id: 'req-4-1',
@@ -1164,6 +1202,9 @@ export const GAME_DATA: GameData = {
       explanation: 'Scammers trigger fake browser warnings to cause panic and rush staff into unsafe password resets. Always check whether the alert is real first.',
       references: ['nist-800-207', 'ms-midnight', 'ms-learn-ca'],
     },
+    ...WEEK1_EXTRA_REQUESTS.filter((r) => r.missionId === 4),
+    ...WEEK2_REQUESTS,
+    ...WEEK3_5_REQUESTS,
   ],
 };
 
@@ -1397,4 +1438,7 @@ export const EVIDENCE_DATA: Evidence[] = [
       audience: 'https://identity-admin.svl.example',
     },
   },
+  ...WEEK1_EXTRA_EVIDENCE,
+  ...WEEK2_EVIDENCE,
+  ...WEEK3_5_EVIDENCE,
 ];

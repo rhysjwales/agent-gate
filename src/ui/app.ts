@@ -667,7 +667,7 @@ export class App {
             this.render();
           },
         },
-        [`Company Rules (${activePoliciesCount}/3)`]
+        [`Company Rules (${activePoliciesCount}/${POLICY_DECISION_AREAS.length})`]
       ),
       el(
         'button',
@@ -755,6 +755,7 @@ export class App {
 
     const isRecruiter = this.engine.state.mode === 'recruiter';
     const completedIds = new Set(this.engine.state.decisions.map((d) => d.requestId));
+    const weekMissions = isRecruiter ? [] : this.engine.getMissionsForWeek(mission.week);
 
     const missionNodes = isRecruiter
       ? [
@@ -764,7 +765,7 @@ export class App {
             el('span', { className: 'mission-node-compact' }, ['3 Cases']),
           ]),
         ]
-      : GAME_DATA.missions.map((m) => {
+      : weekMissions.map((m) => {
           const allDone = m.requestIds.every((id) => completedIds.has(id));
           const isCurrent = m.id === this.engine.state.currentMissionId;
           const statusClass = isCurrent ? 'active' : allDone ? 'done' : '';
@@ -778,7 +779,9 @@ export class App {
               el('span', { className: 'mission-node-top' }, [
                 el('span', { className: 'mission-dot', 'aria-hidden': 'true' }),
                 el('span', { className: 'mission-node-day' }, [
-                  allDone && !isCurrent ? `M${m.planNumber} Done` : `M${m.planNumber}`,
+                  allDone && !isCurrent
+                    ? `W${m.week} M${m.planNumber} Done`
+                    : `W${m.week} M${m.planNumber}`,
                 ]),
               ]),
               el('span', { className: 'mission-node-short' }, [m.shortTitle]),
@@ -789,6 +792,7 @@ export class App {
 
     const totalReqs = mission.requestIds.length;
     const currentIdx = this.engine.state.currentRequestIndex;
+    const isSingleRow = isRecruiter || weekMissions.length === 1;
 
     return el(
       'nav',
@@ -797,9 +801,9 @@ export class App {
         el(
           'div',
           {
-            className: `mission-steps ${isRecruiter ? 'single-mode' : ''}`.trim(),
+            className: `mission-steps ${isSingleRow ? 'single-mode' : ''}`.trim(),
             role: 'group',
-            'aria-label': 'Week 1 Missions',
+            'aria-label': isRecruiter ? 'Recruiter Mode' : `Week ${mission.week} Missions`,
           },
           missionNodes
         ),
@@ -917,9 +921,9 @@ export class App {
           ]),
           el('div', { className: 'dossier-block' }, [
             el('span', { className: 'dossier-label' }, ['Starter Company']),
-            el('span', { className: 'dossier-value' }, ['Severn Valley Logistics (Week 1)']),
+            el('span', { className: 'dossier-value' }, ['Severn Valley Logistics (5 Weeks)']),
             el('span', { className: 'dossier-sub' }, [
-              '3 playable missions (9 cases) plus a Week 1 Board Check-In, with 3 tougher UK companies coming soon.',
+              '8 playable missions (40 cases), 4 weekly board check-ins, and a final board report, with 3 tougher UK companies coming soon.',
             ]),
           ]),
         ]),
@@ -1064,7 +1068,7 @@ export class App {
                     'Coming soon: unlocks after Severn Valley Logistics in a future update.',
                   ])
                 : el('p', { className: 'playable-note' }, [
-                    '8-mission plan: Week 1 (3 missions) is playable now, with later weeks coming soon.',
+                    'Full 5-week campaign playable now: 8 missions (40 cases) with weekly board check-ins and knock-on risks.',
                   ]),
 
               el('div', { className: 'company-card-actions' }, [
@@ -1106,16 +1110,22 @@ export class App {
 
   renderCommandCentre() {
     const company = this.engine.getCompany();
-    const nextMissionId = this.engine.getNextPlayableMissionId();
-    const nextMission = nextMissionId !== null ? this.engine.getMission(nextMissionId) : undefined;
+    const currentWeek = this.engine.state.currentWeek;
+    const nextMissionInWeekId = this.engine.getNextPlayableMissionInWeek(currentWeek);
+    const nextMission =
+      nextMissionInWeekId !== null ? this.engine.getMission(nextMissionInWeekId) : undefined;
+    const hasMoreCampaignMissions = this.engine.getNextPlayableMissionId() !== null;
     const completedMissionSet = new Set(this.engine.state.completedMissionIds);
     const campaignMap = getCampaignMapForCompany(company);
     const posture = this.engine.getDepartmentPosture();
     const primaryMember = this.engine.getPrimaryTeamMember();
     const currentFocus = FOCUS_AREAS.find((f) => f.id === primaryMember?.focusArea);
-    const openEscalationsCount = GAME_DATA.requests.filter(
-      (r) => !this.engine.state.decisions.some((d) => d.requestId === r.id)
-    ).length;
+    const resolvedIds = new Set(this.engine.state.decisions.map((d) => d.requestId));
+    const weekMissions = this.engine.getMissionsForWeek(currentWeek);
+    const weekOpenCount = weekMissions
+      .flatMap((m) => m.requestIds)
+      .filter((id) => !resolvedIds.has(id)).length;
+    const totalPlayableMissions = this.engine.getPlayableMissionsForCompany().length;
 
     const weeks = [1, 2, 3, 4, 5]
       .map((w) => ({
@@ -1123,6 +1133,8 @@ export class App {
         missions: campaignMap.filter((m) => m.week === w),
       }))
       .filter((g) => g.missions.length > 0);
+
+    const weekPolicyAreas = POLICY_DECISION_AREAS.filter((a) => a.week === currentWeek);
 
     return el('div', { className: 'command-layout' }, [
       el('div', { className: 'command-primary-col' }, [
@@ -1132,23 +1144,27 @@ export class App {
           el('div', { className: 'command-card-head' }, [
             el('div', {}, [
               el('span', { className: 'console-eyebrow' }, [
-                `${company.name} // Week ${this.engine.state.currentWeek}`,
+                `${company.name} // Week ${currentWeek} of 5`,
               ]),
               el('h1', { className: 'command-title' }, [
                 nextMission
                   ? `Up Next: Mission ${nextMission.planNumber} - ${nextMission.title}`
-                  : 'Week 1 Missions Complete',
+                  : hasMoreCampaignMissions
+                    ? `Week ${currentWeek} Missions Complete`
+                    : 'All 5 Weeks Complete',
               ]),
             ]),
             el('span', { className: 'queue-count-pill mono' }, [
-              `${openEscalationsCount} case${openEscalationsCount === 1 ? '' : 's'} left`,
+              `${weekOpenCount} case${weekOpenCount === 1 ? '' : 's'} left in Week ${currentWeek}`,
             ]),
           ]),
 
           el('p', { className: 'briefing-text' }, [
             nextMission
               ? nextMission.stakes
-              : 'All Week 1 missions are done. Head to your Week 1 Board Check-In to see how you did, collect new credits, and buy security tools.',
+              : hasMoreCampaignMissions
+                ? `All Week ${currentWeek} missions are done. Head to your Week ${currentWeek} Board Check-In to review your week, collect new credits, and buy tools for Week ${currentWeek + 1}.`
+                : 'All five weeks are finished. Head to your Final Board Report to see your verdict and score.',
           ]),
 
           nextMission
@@ -1164,7 +1180,7 @@ export class App {
                       el('strong', { className: 'mono' }, [req.scenarioLabel]),
                       el('span', { className: `type-badge ${isPattern ? 'pattern' : ''}`.trim() }, [
                         isPattern
-                          ? `Shared Template (${pluralise(req.escalation.affectedIdentities, 'bot')})`
+                          ? `Shared Rule (${pluralise(req.escalation.affectedIdentities, 'account')})`
                           : req.escalation.department,
                       ]),
                     ]),
@@ -1199,11 +1215,15 @@ export class App {
                     type: 'button',
                     className: 'primary',
                     onclick: () => {
-                      this.engine.runWeekBoardMeeting();
+                      if (hasMoreCampaignMissions) {
+                        this.engine.runWeekBoardMeeting();
+                      } else {
+                        this.engine.state.screen = 'report';
+                      }
                       this.render();
                     },
                   },
-                  ['Go to Board Check-In']
+                  [hasMoreCampaignMissions ? `Go to Week ${currentWeek} Board Check-In` : 'View Final Report']
                 ),
             el(
               'button',
@@ -1233,23 +1253,40 @@ export class App {
         el('section', { className: 'command-card' }, [
           el('div', { className: 'command-card-head' }, [
             el('h2', { className: 'card-heading' }, [
-              `Campaign Map (${campaignMap.length} Missions)`,
+              `Campaign Map (${campaignMap.length} Missions across 5 Weeks)`,
             ]),
             el('span', { className: 'mono', style: 'font-size: 0.75rem; color: var(--color-text-muted);' }, [
-              `${this.engine.state.completedMissionIds.length}/3 Week 1 done`,
+              `${this.engine.state.completedMissionIds.length}/${totalPlayableMissions} done`,
             ]),
           ]),
 
           el(
             'div',
             { className: 'campaign-weeks' },
-            weeks.map(({ week, missions }) =>
-              el('div', { className: `week-block ${week === 1 ? 'active-week' : 'future-week'}` }, [
+            weeks.map(({ week, missions }) => {
+              const allWeekDone = missions.every(
+                (m) => m.playableMissionId !== undefined && completedMissionSet.has(m.playableMissionId)
+              );
+              const isCurrentWeek = week === currentWeek;
+              const weekCls = isCurrentWeek
+                ? 'active-week'
+                : allWeekDone
+                  ? 'done-week'
+                  : 'future-week';
+              const weekNote = isCurrentWeek
+                ? week < 5
+                  ? 'Active now + Board Check-In'
+                  : 'Final week + Board Report'
+                : allWeekDone
+                  ? 'Completed'
+                  : week < 5
+                    ? `Up next in Week ${week} + Board Check-In`
+                    : 'Week 5 Finale + Final Report';
+
+              return el('div', { className: `week-block ${weekCls}` }, [
                 el('div', { className: 'week-block-head' }, [
                   el('span', { className: 'week-badge mono' }, [`Week ${week}`]),
-                  el('span', { className: 'week-note' }, [
-                    week === 1 ? 'Playable now + Board Check-In' : 'Coming soon',
-                  ]),
+                  el('span', { className: 'week-note' }, [weekNote]),
                 ]),
                 el(
                   'div',
@@ -1257,22 +1294,9 @@ export class App {
                   missions.map((m) => {
                     const playableId = m.playableMissionId;
                     const isDone = playableId !== undefined && completedMissionSet.has(playableId);
-                    const isNext = playableId !== undefined && playableId === nextMissionId;
-                    const isFuture = playableId === undefined;
-                    const cls = isDone
-                      ? 'done'
-                      : isNext
-                        ? 'next'
-                        : isFuture
-                          ? 'future'
-                          : 'queued';
-                    const badge = isDone
-                      ? 'Done'
-                      : isNext
-                        ? 'Up Next'
-                        : isFuture
-                          ? 'Coming soon'
-                          : 'Week 1';
+                    const isNext = playableId !== undefined && playableId === nextMissionInWeekId;
+                    const cls = isDone ? 'done' : isNext ? 'next' : 'queued';
+                    const badge = isDone ? 'Done' : isNext ? 'Up Next' : `Week ${week}`;
 
                     return el('div', { className: `map-mission-tile ${cls}` }, [
                       el('div', { className: 'map-mission-top' }, [
@@ -1284,8 +1308,8 @@ export class App {
                     ]);
                   })
                 ),
-              ])
-            )
+              ]);
+            })
           ),
         ]),
       ]),
@@ -1338,15 +1362,15 @@ export class App {
 
         el('section', { className: 'command-card' }, [
           el('div', { className: 'command-card-head' }, [
-            el('h2', { className: 'card-heading' }, ['Company Rules (Policies)']),
+            el('h2', { className: 'card-heading' }, [`Week ${currentWeek} Company Rules`]),
             el('span', { className: 'mono', style: 'font-size: 0.74rem; color: var(--color-text-muted);' }, [
-              `${Object.keys(this.engine.state.activePolicies).length}/3 set`,
+              `${Object.keys(this.engine.state.activePolicies).length}/${POLICY_DECISION_AREAS.length} set`,
             ]),
           ]),
           el(
             'div',
             { className: 'policy-mini-list' },
-            POLICY_DECISION_AREAS.map((area) => {
+            weekPolicyAreas.map((area) => {
               const active = this.engine.getActivePolicyChoice(area.id);
               return el('div', { className: 'policy-mini-item' }, [
                 el('span', { className: 'ev-k' }, [area.title]),
@@ -1417,30 +1441,48 @@ export class App {
 
   renderPolicyBoard() {
     const policyLog = this.engine.state.policyLog;
+    const currentWeek = this.engine.state.currentWeek;
+    const orderedAreas = [...POLICY_DECISION_AREAS].sort((a, b) => {
+      const aNow = a.week === currentWeek ? 0 : a.week > currentWeek ? 1 : 2;
+      const bNow = b.week === currentWeek ? 0 : b.week > currentWeek ? 1 : 2;
+      if (aNow !== bNow) return aNow - bNow;
+      return a.week - b.week;
+    });
 
     return el('div', { className: 'screen-lead-panel' }, [
       el('div', { className: 'section-intro' }, [
         el('h1', { className: 'page-heading' }, ['Company Rules (Policies)']),
         el('p', { className: 'briefing-text' }, [
-          'Pick standing rules for Severn Valley Logistics. Good rules handle everyday requests safely in the background. Weak rules let risky habits spread.',
+          `Pick standing rules for Severn Valley Logistics. Week ${currentWeek} rules are shown first. Good rules handle everyday requests safely in the background; weak rules let risky habits spread.`,
         ]),
       ]),
 
       el(
         'div',
         { className: 'policy-areas-list' },
-        POLICY_DECISION_AREAS.map((area) => {
+        orderedAreas.map((area) => {
           const activeId = this.engine.state.activePolicies[area.id];
           const isEvaluated = this.engine.state.evaluatedPolicyDomains.includes(area.id);
+          const statusLabel = isEvaluated
+            ? `Used in Week ${area.week}`
+            : area.week === currentWeek
+              ? activeId
+                ? `Week ${area.week} - Active Now`
+                : `Week ${area.week} - Set Now`
+              : activeId
+                ? `Week ${area.week} - Pre-Set`
+                : `Week ${area.week}`;
 
           return el('section', { className: 'command-card policy-area-card' }, [
             el('div', { className: 'command-card-head' }, [
               el('div', {}, [
-                el('span', { className: 'type-badge' }, [`Covers ${area.affectedLabel}`]),
+                el('span', { className: 'type-badge' }, [
+                  `Week ${area.week} | Covers ${area.affectedLabel}`,
+                ]),
                 el('h2', { className: 'card-heading', style: 'margin-top: 0.35rem;' }, [area.title]),
               ]),
               el('span', { className: 'mono', style: 'font-size: 0.74rem; color: var(--color-text-muted);' }, [
-                isEvaluated ? 'Used in Week 1' : activeId ? 'Rule Active' : 'Not Set',
+                statusLabel,
               ]),
             ]),
             el('p', { className: 'mini-sub' }, [area.summary]),
@@ -1521,12 +1563,19 @@ export class App {
 
   renderTeamControls() {
     const member = this.engine.getPrimaryTeamMember();
+    const currentWeek = this.engine.state.currentWeek;
+    const orderedFocus = [...FOCUS_AREAS].sort((a, b) => {
+      const aNow = a.week === currentWeek ? 0 : a.week > currentWeek ? 1 : 2;
+      const bNow = b.week === currentWeek ? 0 : b.week > currentWeek ? 1 : 2;
+      if (aNow !== bNow) return aNow - bNow;
+      return a.week - b.week;
+    });
 
     return el('div', { className: 'screen-lead-panel' }, [
       el('div', { className: 'section-intro' }, [
         el('h1', { className: 'page-heading' }, ['Team & Security Tools (Controls)']),
         el('p', { className: 'briefing-text' }, [
-          `Pick what Sam Patel watches closely this week, and spend credits on security tools. You have ${formatCredits(this.engine.state.budgetCredits)} to spend.`,
+          `Pick what Sam Patel watches closely in Week ${currentWeek}, and spend credits on security tools. You have ${formatCredits(this.engine.state.budgetCredits)} to spend.`,
         ]),
       ]),
 
@@ -1544,13 +1593,14 @@ export class App {
               ]),
             ]),
             el('p', { className: 'mini-sub' }, [
-              'Choose Sam\'s main focus this week. Sam will spot clues early and reduce delays in that mission:',
+              `Choose Sam's main focus for Week ${currentWeek}. Sam will spot clues early and reduce delays in that mission:`,
             ]),
             el(
               'div',
               { className: 'focus-options-grid' },
-              FOCUS_AREAS.map((focus) => {
+              orderedFocus.map((focus) => {
                 const isSelected = member.focusArea === focus.id;
+                const isThisWeek = focus.week === currentWeek;
                 return el(
                   'button',
                   {
@@ -1567,7 +1617,9 @@ export class App {
                       el('strong', {}, [focus.label]),
                       isSelected
                         ? el('span', { className: 'selected-tag mono' }, ['Assigned'])
-                        : null,
+                        : el('span', { className: 'mono', style: 'font-size: 0.72rem; color: var(--color-text-muted);' }, [
+                            isThisWeek ? `Week ${focus.week} (Now)` : `Week ${focus.week}`,
+                          ]),
                     ]),
                     el('span', { className: 'policy-option-text' }, [focus.description]),
                     el('span', { className: 'focus-effect-line' }, [focus.effectSummary]),
@@ -1580,7 +1632,7 @@ export class App {
 
       this.renderControlsShopCard(
         this.engine.getNextPlayableMissionId() === null
-          ? 'All Week 1 missions are finished, so tools bought now will not change your Week 1 final result.'
+          ? 'All 5 weeks are finished, so tools bought now will not change your final result.'
           : undefined
       ),
 
@@ -1665,13 +1717,8 @@ export class App {
 
     const primaryMember = this.engine.getPrimaryTeamMember();
     const memberFocus = FOCUS_AREAS.find((f) => f.id === primaryMember?.focusArea);
-    const domainId =
-      mission.id === 1
-        ? 'agent-onboarding'
-        : mission.id === 2
-          ? 'external-tickets'
-          : 'helpdesk-resets';
-    const activePolicy = this.engine.getActivePolicyChoice(domainId);
+    const policyArea = POLICY_DECISION_AREAS.find((p) => p.targetMissionId === mission.id);
+    const activePolicy = policyArea ? this.engine.getActivePolicyChoice(policyArea.id) : undefined;
 
     return el('section', { className: `screen-card incident-briefing severity-${mission.severity}` }, [
       el('div', { className: 'dispatch-topbar' }, [
@@ -1887,11 +1934,8 @@ export class App {
               el('strong', { className: 'mono' }, [
                 `Sam's Early Check (${primaryMember?.name || 'Sam Patel'}): `,
               ]),
-              request.missionId === 1
-                ? 'Sam spotted extra permissions and a long expiry date in this setup.'
-                : request.missionId === 2
-                  ? 'Sam noticed odd formatting in this outside message - check the raw text below.'
-                  : 'Sam has verified company phone numbers ready on file if you want to call back.',
+              FOCUS_AREAS.find((f) => f.targetMissionId === request.missionId)?.earlyCheckNote ||
+                'Sam prepared extra notes for this case.',
             ])
           : null,
 
@@ -2103,9 +2147,23 @@ export class App {
                       el('span', { className: 'ev-v' }, [ev.content.notes]),
                     ])
                   : null,
-                this.engine.hasControl('access-review-automation')
+                this.engine.hasControl('access-review-automation') &&
+                (request.missionId === 1 || request.missionId === 6 || request.missionId === 7)
                   ? el('p', { className: 'control-inline-note' }, [
-                      'Auto Access Check: the named owner is real, but this setup asks for more access than their job needs.',
+                      request.missionId === 6
+                        ? 'Auto Access Check: flagged inactive sign-in history or a conflicting role pair (separation of duties) on this account.'
+                        : request.missionId === 7
+                          ? 'Auto Access Check: flagged a mismatch between the HR status change and active system roles.'
+                          : 'Auto Access Check: the named owner is real, but this setup asks for more access than their job needs.',
+                    ])
+                  : null,
+                this.engine.hasControl('secrets-scanning') &&
+                (request.missionId === 6 ||
+                  request.missionId === 7 ||
+                  request.missionId === 9 ||
+                  request.missionId === 12)
+                  ? el('p', { className: 'control-inline-note' }, [
+                      'Leaked Password Scanner: flagged shared, legacy, or unrotated credentials on this case that raise takeover risk if left open.',
                     ])
                   : null,
               ]),
@@ -2198,7 +2256,10 @@ export class App {
         : 'One person\'s access (delegated) - limited to what the named staff member can do.';
 
     const showGuardrails =
-      this.engine.hasControl('agent-permission-guardrails') && request.missionId === 1;
+      this.engine.hasControl('agent-permission-guardrails') &&
+      (request.missionId === 1 || request.id === 'req-12-2' || request.id === 'req-12-5');
+    const showPimNote =
+      this.engine.hasControl('pim') && (request.missionId === 14 || request.id === 'req-12-3');
 
     return el('div', { className: 'token-inspector' }, [
       el('p', { className: 'ev-section-title', style: 'margin-bottom: 0;' }, [
@@ -2211,7 +2272,14 @@ export class App {
       showGuardrails
         ? el('div', { className: 'control-inline-note' }, [
             el('strong', { className: 'mono' }, ['AI Helper Guardrails Active: ']),
-            'Flagged a 1-year pass expiry and company-wide account-editing rights unless you override.',
+            'Flagged a long pass expiry or broad company-wide permissions unless you override.',
+          ])
+        : null,
+
+      showPimNote
+        ? el('div', { className: 'control-inline-note' }, [
+            el('strong', { className: 'mono' }, ['Short-Term Admin Access (PIM) Active: ']),
+            'Ready to issue timed elevation cleanly with 0 work delays and flag permanent admin roles.',
           ])
         : null,
 
@@ -2654,7 +2722,7 @@ export class App {
                 this.render();
               },
             },
-            ['Play Full Week']
+            ['Play Full Campaign']
           ),
         ]),
       ]);
@@ -2662,8 +2730,16 @@ export class App {
 
     const missionDecisions = this.engine.state.decisions.filter((d) => d.missionId === mission?.id);
     const missionPoints = missionDecisions.reduce((sum, d) => sum + d.points, 0);
-    const nextMissionId = this.engine.getNextPlayableMissionId();
-    const isLastWeek1Mission = nextMissionId === null;
+    const currentWeek = mission?.week || this.engine.state.currentWeek;
+    const nextInWeekId = this.engine.getNextPlayableMissionInWeek(currentWeek);
+    const nextOverallId = this.engine.getNextPlayableMissionId();
+    const isEndOfWeek = nextInWeekId === null;
+    const isFinalCampaignMission = nextOverallId === null;
+    const nextButtonLabel = isFinalCampaignMission
+      ? 'View Final Board Report'
+      : isEndOfWeek
+        ? `Go to Week ${currentWeek} Board Check-In`
+        : 'Next Mission';
 
     return el('section', { className: 'screen-card' }, [
       el('span', { className: 'briefing-badge' }, [
@@ -2710,9 +2786,9 @@ export class App {
               this.render();
             },
           },
-          [isLastWeek1Mission ? 'Go to Board Check-In' : 'Next Mission']
+          [nextButtonLabel]
         ),
-        !isLastWeek1Mission
+        !isEndOfWeek
           ? el(
               'button',
               {
@@ -2720,7 +2796,7 @@ export class App {
                 className: 'ghost',
                 onclick: () => {
                   this.resetDeskViewState();
-                  this.engine.state.currentMissionId = nextMissionId;
+                  this.engine.state.currentMissionId = nextInWeekId;
                   this.engine.openCommandCentre();
                   this.render();
                 },
@@ -2742,13 +2818,16 @@ export class App {
     if (!meeting) return el('div');
 
     const formatSigned = (n: number) => (n > 0 ? `+${n}` : `${n}`);
+    const nextMissionId = this.engine.getNextPlayableMissionId();
+    const nextMission = this.engine.getMission(nextMissionId);
+    const nextWeek = nextMission?.week;
 
     return el('div', { className: 'screen-lead-panel' }, [
       el('section', { className: 'screen-card board-hero-card' }, [
         el('div', { className: 'dispatch-topbar' }, [
           el('div', {}, [
             el('span', { className: 'console-eyebrow' }, [
-              `${company.name} // End of Week ${meeting.week}`,
+              `${company.name} // End of Week ${meeting.week} of 5`,
             ]),
             el('h1', { className: 'briefing-title', style: 'margin-top: 0.35rem;' }, [
               `Week ${meeting.week} Board Check-In`,
@@ -2765,7 +2844,7 @@ export class App {
 
         el('div', { className: 'kpi-grid' }, [
           el('div', { className: 'kpi-card' }, [
-            el('span', { className: 'kpi-label' }, ['Week 1 Meter Changes']),
+            el('span', { className: 'kpi-label' }, [`Week ${meeting.week} Meter Changes`]),
             el('span', { className: 'kpi-value mono', style: 'font-size: 1rem;' }, [
               `Risk ${formatSigned(meeting.meterDeltas.risk)} | Delays ${formatSigned(meeting.meterDeltas.friction)}`,
             ]),
@@ -2811,12 +2890,16 @@ export class App {
       ]),
 
       this.renderControlsShopCard(
-        'You can still try spending your new credits here, though because Weeks 2 to 5 are not in this version yet, buying tools now will not change your Week 1 final result.'
+        nextWeek
+          ? `Spend your credits now to prepare for Week ${nextWeek}. Every tool you buy stays active for the rest of the campaign.`
+          : 'All five weeks are complete.'
       ),
 
       el('div', { className: 'screen-card', style: 'margin-top: 0;' }, [
         el('p', { className: 'mini-sub' }, [
-          'Weeks 2 to 5 are coming soon. For now, continue to your final Week 1 board report to see your verdict and score.',
+          nextWeek
+            ? `Next up: Week ${nextWeek} (${nextMission?.title}). On the Week ${nextWeek} Home Desk you can update Company Rules and Sam Patel's weekly focus before opening cases.`
+            : 'Continue to your Final Board Report to see your verdict and score.',
         ]),
         el('div', { className: 'screen-actions' }, [
           el(
@@ -2825,11 +2908,12 @@ export class App {
               type: 'button',
               className: 'primary',
               onclick: () => {
+                this.resetDeskViewState();
                 this.engine.next();
                 this.render();
               },
             },
-            ['View Final Report']
+            [nextWeek ? `Continue to Week ${nextWeek} Home Desk` : 'View Final Report']
           ),
         ]),
       ]),
@@ -2974,7 +3058,9 @@ export class App {
           const mission = GAME_DATA.missions.find((m) => m.id === mId);
           return el('div', { className: 'breakdown-list' }, [
             el('h3', { style: 'color: var(--color-accent-bright); font-size: 1rem;' }, [
-              mission ? `Mission ${mission.planNumber}: ${mission.title}` : `Mission ${mId}`,
+              mission
+                ? `Week ${mission.week} // Mission ${mission.planNumber}: ${mission.title}`
+                : `Mission ${mId}`,
             ]),
             ...mDecisions.map((d) => {
               const req = GAME_DATA.requests.find((r) => r.id === d.requestId);

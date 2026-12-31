@@ -22,6 +22,8 @@ export interface SimulationResult {
   budgetRemaining: number;
   controlsBought: ControlId[];
   decisionsCount: number;
+  boardMeetingsCount: number;
+  weeksCompleted: number;
 }
 
 // Deterministic linear congruential generator (no Math.random dependency)
@@ -48,11 +50,16 @@ export function runCampaignSimulation(
   const engine = new GameEngine();
   engine.startCampaign(companyId);
 
-  // Optional Week 1 lead planning setup
+  // Optional proactive lead setup across Weeks 1 to 5
   if (strategy === 'best-with-lead-setup') {
     engine.setPolicy('agent-onboarding', 'agent-least-privilege');
     engine.setPolicy('external-tickets', 'ticket-untrusted-verify');
     engine.setPolicy('helpdesk-resets', 'helpdesk-callback-file');
+    engine.setPolicy('admin-elevation', 'admin-jit-approved');
+    engine.setPolicy('access-reviews', 'review-clean-conflicts');
+    engine.setPolicy('jml-lifecycle', 'jml-hr-linked');
+    engine.setPolicy('passkey-rollout', 'passkey-phased-fallback');
+    engine.setPolicy('company-access-baseline', 'baseline-balanced-zero-trust');
     engine.buyControl('agent-permission-guardrails');
     const member = engine.getPrimaryTeamMember();
     if (member) engine.assignTeamFocus(member.id, 'agent-scopes');
@@ -74,23 +81,41 @@ export function runCampaignSimulation(
   }
 
   let guard = 0;
+  let requestCounter = 0;
   while (
     engine.state.screen !== 'report' &&
     engine.state.screen !== 'breach' &&
-    guard < 160
+    guard < 400
   ) {
     guard++;
 
-    if (
+    if (engine.state.screen === 'board-meeting') {
+      if (strategy === 'best-with-lead-setup') {
+        const shopOrder: ControlId[] = [
+          'pim',
+          'access-review-automation',
+          'passkeys-admins',
+          'identity-threat-detection',
+          'helpdesk-verification',
+          'secrets-scanning',
+        ];
+        for (const ctrl of shopOrder) {
+          if (!engine.hasControl(ctrl)) {
+            engine.buyControl(ctrl);
+          }
+        }
+      }
+      engine.next();
+    } else if (
       engine.state.screen === 'command-centre' ||
       engine.state.screen === 'briefing' ||
-      engine.state.screen === 'summary' ||
-      engine.state.screen === 'board-meeting'
+      engine.state.screen === 'summary'
     ) {
       engine.next();
     } else if (engine.state.screen === 'desk') {
       const req = engine.getCurrentRequest();
       if (!req) break;
+      requestCounter++;
 
       if (strategy !== 'always-allow') {
         engine.checkEvidence('token');
@@ -104,21 +129,20 @@ export function runCampaignSimulation(
       } else if (strategy === 'always-deny') {
         action = 'deny';
       } else if (strategy === 'mixed-cautious') {
-        const cautiousMap: Record<string, ActionType> = {
-          'req-1-1': 'deny',
-          'req-1-2': 'time-limited',
-          'req-1-3': 'deny',
-          'req-2-1': 'time-limited',
-          'req-2-2': 'deny',
-          'req-2-3': 'deny',
-          'req-4-1': 'narrow',
-          'req-4-2': 'narrow',
-          'req-4-3': 'time-limited',
-        };
-        action = cautiousMap[req.id] || 'narrow';
+        // Pick overly strict 'poor' calls on 4 cases and 'good' on 6 cases, 'best' on others -> Holding the Line
+        const poorOpt = req.options.find((o) => o.grade === 'poor');
+        const goodOpt = req.options.find((o) => o.grade === 'good');
+        const bestOpt = req.options.find((o) => o.grade === 'best')!;
+        if (requestCounter % 10 === 0 && poorOpt) {
+          action = poorOpt.action;
+        } else if (requestCounter % 6 === 0 && goodOpt) {
+          action = goodOpt.action;
+        } else {
+          action = bestOpt.action;
+        }
       } else if (strategy === 'mixed-recovery') {
-        // Poor calls in Mission 1 (triggering carry-over), then strong recovery in Missions 2 and 4
-        if (req.missionId === 1) {
+        // Poor calls in Mission 1 (triggering wide-agent-scopes) and req-m4-1 (standing-admin), then best recovery
+        if (req.missionId === 1 || req.id === 'req-m4-1') {
           action = 'allow';
         } else {
           action = req.options.find((o) => o.grade === 'best')!.action;
@@ -157,6 +181,8 @@ export function runCampaignSimulation(
     budgetRemaining: engine.state.budgetCredits,
     controlsBought: [...engine.state.ownedControls],
     decisionsCount: engine.state.decisions.length,
+    boardMeetingsCount: engine.state.boardMeetings.length,
+    weeksCompleted: engine.state.currentWeek,
   };
 }
 

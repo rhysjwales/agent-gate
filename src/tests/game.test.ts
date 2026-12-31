@@ -17,7 +17,7 @@ import {
 } from '../engine/state';
 import { runCampaignSimulation, runSeededBatchSimulation } from '../engine/simulation';
 import { GAME_DATA, EVIDENCE_DATA } from '../data/game-data';
-import { COMPANY_PACKS, getCampaignMapForCompany, getCompanyPack } from '../data/companies';
+import { COMPANY_PACKS, FOCUS_AREAS, getCampaignMapForCompany, getCompanyPack } from '../data/companies';
 import { CONTROLS_CATALOGUE } from '../data/controls';
 import { POLICY_DECISION_AREAS } from '../data/policies';
 import { ActionType } from '../data/types';
@@ -34,7 +34,7 @@ function playFullCampaign(
   while (
     engine.state.screen !== 'report' &&
     engine.state.screen !== 'breach' &&
-    guard < 160
+    guard < 400
   ) {
     guard++;
     if (
@@ -137,7 +137,7 @@ describe('Agent Gate Game Engine (Core)', () => {
     expect(engine.state.score).toBe(100);
   });
 
-  it('ends on Trusted Lead when playing the best choice for every request in the campaign', () => {
+  it('ends on Trusted Lead when playing the best choice for all 40 requests across all 5 weeks', () => {
     const engine = new GameEngine();
     playFullCampaign(engine, (reqId) => {
       const req = GAME_DATA.requests.find((r) => r.id === reqId)!;
@@ -145,9 +145,13 @@ describe('Agent Gate Game Engine (Core)', () => {
     });
 
     expect(engine.state.screen).toBe('report');
-    expect(engine.state.decisions).toHaveLength(9);
-    expect(engine.state.boardMeetings).toHaveLength(1);
-    expect(engine.state.score).toBe(900);
+    expect(engine.state.decisions).toHaveLength(40);
+    expect(engine.state.completedMissionIds).toHaveLength(8);
+    expect(engine.state.boardMeetings).toHaveLength(4);
+    expect(engine.state.boardMeetings.map((b) => b.week)).toEqual([1, 2, 3, 4]);
+    expect(engine.state.currentWeek).toBe(5);
+    expect(engine.state.score).toBe(4000);
+    expect(engine.getMaxPossibleScore()).toBe(4000);
     expect(engine.state.meters.risk).toBeLessThanOrEqual(40);
     expect(engine.state.meters.friction).toBeLessThanOrEqual(45);
     expect(engine.state.meters.trust).toBeGreaterThanOrEqual(60);
@@ -158,18 +162,20 @@ describe('Agent Gate Game Engine (Core)', () => {
 
     const stats = engine.getReportStats();
     expect(stats.evidenceRate).toBe(100);
-    expect(stats.unreliableTotal).toBe(3);
-    expect(stats.sentryCaughtCount).toBe(3);
-    expect(engine.getEarnedSkills().length).toBeGreaterThanOrEqual(3);
+    expect(stats.unreliableTotal).toBe(6);
+    expect(stats.sentryCaughtCount).toBe(6);
+    expect(engine.getEarnedSkills().length).toBeGreaterThanOrEqual(8);
   });
 
-  it('plays through all three missions on allow-everything and ends on Breach', () => {
+  it('plays through all eight missions on allow-everything and ends on Breach', () => {
     const engine = new GameEngine();
     playFullCampaign(engine, () => 'allow');
 
     expect(engine.state.screen).toBe('report');
-    expect(engine.state.decisions).toHaveLength(9);
-    expect(new Set(engine.state.decisions.map((d) => d.missionId))).toEqual(new Set([1, 2, 4]));
+    expect(engine.state.decisions).toHaveLength(40);
+    expect(new Set(engine.state.decisions.map((d) => d.missionId))).toEqual(
+      new Set([1, 2, 4, 14, 6, 7, 9, 12])
+    );
     expect(engine.state.meters.risk).toBe(100);
     expect(engine.state.breachOccurred).toBe(true);
     expect(engine.getEnding().id).toBe('breach');
@@ -180,7 +186,7 @@ describe('Agent Gate Game Engine (Core)', () => {
     playFullCampaign(engine, () => 'deny');
 
     expect(engine.state.screen).toBe('report');
-    expect(engine.state.decisions).toHaveLength(9);
+    expect(engine.state.decisions).toHaveLength(40);
     expect(engine.state.meters.friction).toBeGreaterThanOrEqual(65);
     expect(engine.getEnding().id).toBe('locked-down');
   });
@@ -192,24 +198,12 @@ describe('Agent Gate Game Engine (Core)', () => {
     expect(directMixed.title).toBe('Holding the Line');
     expect(directMixed.description).not.toContain('heavy blocks');
 
-    const engine = new GameEngine();
-    const choices: Record<string, ActionType> = {
-      'req-1-1': 'deny',
-      'req-1-2': 'time-limited',
-      'req-1-3': 'deny',
-      'req-2-1': 'time-limited',
-      'req-2-2': 'deny',
-      'req-2-3': 'deny',
-      'req-4-1': 'narrow',
-      'req-4-2': 'narrow',
-      'req-4-3': 'time-limited',
-    };
-    playFullCampaign(engine, (reqId) => choices[reqId]);
-
-    expect(engine.state.screen).toBe('report');
-    expect(engine.state.meters.friction).toBeGreaterThan(45);
-    expect(engine.state.meters.friction).toBeLessThan(65);
-    expect(engine.getEnding().id).toBe('holding-the-line');
+    const mixedRes = runCampaignSimulation('mixed-cautious');
+    expect(mixedRes.decisionsCount).toBe(40);
+    expect(mixedRes.breachOccurred).toBe(false);
+    expect(mixedRes.meters.friction).toBeGreaterThan(45);
+    expect(mixedRes.meters.friction).toBeLessThan(65);
+    expect(mixedRes.endingId).toBe('holding-the-line');
   });
 
   it('evaluates Too Open ending when risk is high without breaching', () => {
@@ -218,12 +212,17 @@ describe('Agent Gate Game Engine (Core)', () => {
     expect(ending.title).toBe('Too Open');
   });
 
-  it('varies best button positions across requests and recruiter mode', () => {
+  it('varies best button positions across all 40 requests and recruiter mode with zero adjacent repeats', () => {
+    expect(GAME_DATA.requests).toHaveLength(40);
     const bestIndices = GAME_DATA.requests.map((req) =>
       req.options.findIndex((o) => o.grade === 'best')
     );
 
     expect(new Set(bestIndices)).toEqual(new Set([0, 1, 2, 3]));
+    const indexCounts = [0, 0, 0, 0];
+    for (const idx of bestIndices) indexCounts[idx]++;
+    expect(indexCounts).toEqual([10, 10, 10, 10]);
+
     for (let i = 1; i < bestIndices.length; i++) {
       expect(bestIndices[i]).not.toBe(bestIndices[i - 1]);
     }
@@ -248,12 +247,12 @@ describe('Agent Gate Game Engine (Core)', () => {
       }
     }
 
-    expect(counts[0]).toBeLessThanOrEqual(16);
-    expect(counts[1]).toBeGreaterThanOrEqual(8);
-    expect(counts[2]).toBeGreaterThanOrEqual(8);
-    expect(bestCounts[0]).toBeGreaterThanOrEqual(2);
-    expect(bestCounts[1]).toBeGreaterThanOrEqual(2);
-    expect(bestCounts[2]).toBeGreaterThanOrEqual(2);
+    expect(counts[0]).toBeLessThanOrEqual(75);
+    expect(counts[1]).toBeGreaterThanOrEqual(35);
+    expect(counts[2]).toBeGreaterThanOrEqual(35);
+    expect(bestCounts[0]).toBeGreaterThanOrEqual(10);
+    expect(bestCounts[1]).toBeGreaterThanOrEqual(10);
+    expect(bestCounts[2]).toBeGreaterThanOrEqual(10);
   });
 
   it('distinguishes recruiter mode requests with scenario labels and includes a pattern approval', () => {
@@ -360,8 +359,8 @@ describe('Agent Gate Game Engine (Core)', () => {
     const posture = engine.getDepartmentPosture();
     const execPosture = posture.find((p) => p.department === 'Executive')!;
     const procPosture = posture.find((p) => p.department === 'Procurement')!;
-    expect(execPosture.note).toBe('1 request waiting for your call.');
-    expect(procPosture.note).toBe('2 requests waiting for your call.');
+    expect(execPosture.openEscalations).toBeGreaterThan(0);
+    expect(procPosture.openEscalations).toBeGreaterThan(0);
     expect(posture.every((p) => !p.note.includes('request(s)'))).toBe(true);
 
     expect(formatTokenDate('2027-02-01T09:00:00Z')).toBe('1 February 2027, 09:00 UK time');
@@ -410,12 +409,12 @@ describe('Stage 1: Company Packs & Campaign Map', () => {
     expect(engine.selectCompany('severn-valley-logistics')).toBe(true);
   });
 
-  it('builds the 8-mission campaign map for Severn Valley with 3 playable and 5 future missions', () => {
+  it('builds the full 8-mission campaign map for Severn Valley with all 8 missions playable', () => {
     const svl = getCompanyPack('severn-valley-logistics');
     const map = getCampaignMapForCompany(svl);
     expect(map).toHaveLength(8);
-    expect(map.filter((m) => m.playableMissionId !== undefined)).toHaveLength(3);
-    expect(map.filter((m) => m.playableMissionId === undefined)).toHaveLength(5);
+    expect(map.filter((m) => m.playableMissionId !== undefined)).toHaveLength(8);
+    expect(map.filter((m) => m.playableMissionId === undefined)).toHaveLength(0);
   });
 
   it('uses per-company Trusted Lead bars in evaluateEnding', () => {
@@ -448,8 +447,18 @@ describe('Stage 1: Budget, Controls & Team Assignments', () => {
     expect(engine.buyControl('helpdesk-verification').ok).toBe(false);
   });
 
-  it('applies concrete effects for controls during missions', () => {
-    // 1. Helpdesk verification procedure waives friction on verify calls in Mission 4
+  it('applies concrete effects for all seven controls across Weeks 1 to 5', () => {
+    // 1. AI Helper Guardrails trims Mission 1 risk and waives friction
+    const engine0 = new GameEngine();
+    engine0.startCampaign('severn-valley-logistics');
+    engine0.buyControl('agent-permission-guardrails');
+    engine0.state.currentMissionId = 1;
+    engine0.state.currentRequestIndex = 0;
+    engine0.state.screen = 'desk';
+    engine0.makeDecision('allow'); // Normally +10 risk -> -3 => +7
+    expect(engine0.state.lastDecision!.metersDelta.risk).toBe(7);
+
+    // 2. Helpdesk verification procedure waives friction on verify calls in Mission 3 (id 4)
     const engine1 = new GameEngine();
     engine1.startCampaign('severn-valley-logistics');
     engine1.buyControl('helpdesk-verification');
@@ -459,23 +468,67 @@ describe('Stage 1: Budget, Controls & Team Assignments', () => {
     engine1.makeDecision('narrow'); // Hold & Verify via Callback normally +2 friction
     expect(engine1.state.lastDecision!.metersDelta.friction).toBe(0);
 
-    // 2. Passkeys for admins halves risk gain on Mission 4 takeover mistake
+    // 3. Passkeys for admins halves risk gain on Mission 3 (id 4) takeover mistake & cuts Week 4 rollout delays
     const engine2 = new GameEngine();
     engine2.startCampaign('severn-valley-logistics');
     engine2.buyControl('passkeys-admins');
     engine2.state.currentMissionId = 4;
     engine2.state.currentRequestIndex = 0;
     engine2.state.screen = 'desk';
-    engine2.makeDecision('allow'); // Normally +10 risk
+    engine2.makeDecision('allow'); // Normally +10 risk -> 5
     expect(engine2.state.lastDecision!.metersDelta.risk).toBe(5);
 
-    // 3. PIM waives friction on time-limited decisions and clears standing-admin flag
+    engine2.state.currentMissionId = 9;
+    engine2.state.currentRequestIndex = 0;
+    engine2.state.screen = 'desk';
+    engine2.resetRequestState();
+    engine2.makeDecision('narrow'); // Normally +1 friction -> 0
+    expect(engine2.state.lastDecision!.metersDelta.friction).toBe(0);
+
+    // 4. PIM waives friction on time-limited decisions, clears standing-admin flag, and trims Week 2 admin risk
     const engine3 = new GameEngine();
     engine3.startCampaign('severn-valley-logistics');
     engine3.addCarryOverFlag('standing-admin');
     expect(engine3.state.carryOverFlags).toContain('standing-admin');
     engine3.buyControl('pim');
     expect(engine3.state.carryOverFlags).not.toContain('standing-admin');
+    engine3.state.currentMissionId = 14;
+    engine3.state.currentRequestIndex = 0;
+    engine3.state.screen = 'desk';
+    engine3.makeDecision('allow'); // Normally +8 risk -> -2 => +6
+    expect(engine3.state.lastDecision!.metersDelta.risk).toBe(6);
+
+    // 5. Identity Threat Detection trims risk on outside ticket / incident missions
+    const engine4 = new GameEngine();
+    engine4.startCampaign('severn-valley-logistics');
+    engine4.buyControl('identity-threat-detection');
+    engine4.state.currentMissionId = 2;
+    engine4.state.currentRequestIndex = 0;
+    engine4.state.screen = 'desk';
+    engine4.makeDecision('allow'); // Normally +10 risk -> -2 => +8
+    expect(engine4.state.lastDecision!.metersDelta.risk).toBe(8);
+
+    // 6. Auto Access Checks clears stale-accounts flag and trims Mission 6 risk
+    const engine5 = new GameEngine();
+    engine5.startCampaign('severn-valley-logistics');
+    engine5.addCarryOverFlag('stale-accounts');
+    engine5.buyControl('access-review-automation');
+    expect(engine5.state.carryOverFlags).not.toContain('stale-accounts');
+    engine5.state.currentMissionId = 6;
+    engine5.state.currentRequestIndex = 0;
+    engine5.state.screen = 'desk';
+    engine5.makeDecision('allow'); // Normally +7 risk -> -2 => +5
+    expect(engine5.state.lastDecision!.metersDelta.risk).toBe(5);
+
+    // 7. Leaked Password Scanner trims credential risk in Weeks 2 to 5
+    const engine6 = new GameEngine();
+    engine6.startCampaign('severn-valley-logistics');
+    engine6.buyControl('secrets-scanning');
+    engine6.state.currentMissionId = 12;
+    engine6.state.currentRequestIndex = 0;
+    engine6.state.screen = 'desk';
+    engine6.makeDecision('allow'); // Normally +9 risk -> -2 => +7
+    expect(engine6.state.lastDecision!.metersDelta.risk).toBe(7);
   });
 
   it('applies team assignment focus to reduce friction on matching missions', () => {
@@ -493,10 +546,11 @@ describe('Stage 1: Budget, Controls & Team Assignments', () => {
 });
 
 describe('Stage 1: Policy Board, Carry-Over Flags & Board Meetings', () => {
-  it('applies policy choices once per domain with identity reach and logs outcomes', () => {
-    expect(POLICY_DECISION_AREAS).toHaveLength(3);
+  it('applies policy choices once per domain with identity reach and logs outcomes across all 8 domains', () => {
+    expect(POLICY_DECISION_AREAS).toHaveLength(8);
+    expect(FOCUS_AREAS).toHaveLength(8);
     for (const area of POLICY_DECISION_AREAS) {
-      expect(area.options.length).toBeGreaterThanOrEqual(3);
+      expect(area.options.length).toBeGreaterThanOrEqual(4);
     }
 
     const engine = new GameEngine();
@@ -507,7 +561,7 @@ describe('Stage 1: Policy Board, Carry-Over Flags & Board Meetings', () => {
     engine.next(); // desk req-1-1
     engine.makeDecision('narrow');
     expect(engine.state.lastDecision?.appliedPolicyTitle).toBe('Only What Is Needed');
-    expect(engine.state.lastDecision?.appliedPolicyAffectedIdentities).toBe(6);
+    expect(engine.state.lastDecision?.appliedPolicyAffectedIdentities).toBe(8);
 
     engine.pickReason(1);
     expect(engine.state.policyLog).toHaveLength(1);
@@ -519,27 +573,61 @@ describe('Stage 1: Policy Board, Carry-Over Flags & Board Meetings', () => {
     expect(engine.state.policyLog).toHaveLength(1);
   });
 
-  it('sets carry-over flags on poor decisions and increases later risk cost by 25% at Severn Valley', () => {
+  it('sets carry-over flags in Weeks 1 to 3 and increases later risk cost by 25% in Weeks 3 to 5', () => {
     const engine = new GameEngine();
     engine.startCampaign('severn-valley-logistics');
     engine.next(); // briefing
     engine.next(); // desk req-1-1
 
-    // Allow wide scopes on req-1-1 -> opens wide-agent-scopes flag
+    // Week 1: Allow wide scopes on req-1-1 -> opens wide-agent-scopes flag
     engine.makeDecision('allow');
     engine.pickReason(2);
     expect(engine.state.carryOverFlags).toContain('wide-agent-scopes');
 
-    // Jump to Mission 2 req-2-1 which reads wide-agent-scopes
-    engine.state.currentMissionId = 2;
+    // Week 3 (Mission 7 req-7-1) reads wide-agent-scopes: base allow risk +8 -> 10 (+25%)
+    engine.state.currentMissionId = 7;
     engine.state.currentRequestIndex = 0;
     engine.state.screen = 'desk';
     engine.resetRequestState();
-
-    // Base risk for allow on req-2-1 is +10; with 1.25 carry-over multiplier -> +13
     engine.makeDecision('allow');
     expect(engine.state.lastDecision!.carryOverAffected).toBe(true);
-    expect(engine.state.lastDecision!.metersDelta.risk).toBe(13);
+    expect(engine.state.lastDecision!.metersDelta.risk).toBe(10);
+
+    // Week 2 (Mission 4 req-m4-1): Allow permanent admin -> opens standing-admin flag
+    engine.state.currentMissionId = 14;
+    engine.state.currentRequestIndex = 0;
+    engine.state.screen = 'desk';
+    engine.resetRequestState();
+    engine.makeDecision('allow');
+    engine.pickReason(1);
+    expect(engine.state.carryOverFlags).toContain('standing-admin');
+
+    // Week 2 (Mission 6 req-6-1): Approve conflicting roles -> opens stale-accounts flag
+    engine.state.currentMissionId = 6;
+    engine.state.currentRequestIndex = 0;
+    engine.state.screen = 'desk';
+    engine.resetRequestState();
+    engine.makeDecision('allow');
+    engine.pickReason(1);
+    expect(engine.state.carryOverFlags).toContain('stale-accounts');
+
+    // Week 4 (Mission 9 req-9-1) reads standing-admin: base allow risk +8 -> 10 (+25%)
+    engine.state.currentMissionId = 9;
+    engine.state.currentRequestIndex = 0;
+    engine.state.screen = 'desk';
+    engine.resetRequestState();
+    engine.makeDecision('allow');
+    expect(engine.state.lastDecision!.carryOverAffected).toBe(true);
+    expect(engine.state.lastDecision!.metersDelta.risk).toBe(10);
+
+    // Week 5 (Mission 12 req-12-5) reads all active carry-over flags: base allow risk +9 -> 11 (+25%)
+    engine.state.currentMissionId = 12;
+    engine.state.currentRequestIndex = 4;
+    engine.state.screen = 'desk';
+    engine.resetRequestState();
+    engine.makeDecision('allow');
+    expect(engine.state.lastDecision!.carryOverAffected).toBe(true);
+    expect(engine.state.lastDecision!.metersDelta.risk).toBe(11);
   });
 
   it('evaluates board meetings with lenient softening vs standard strictness and grants 2 to 4 credits', () => {
@@ -603,30 +691,38 @@ describe('Stage 1: Policy Board, Carry-Over Flags & Board Meetings', () => {
   });
 });
 
-describe('Stage 1: Deterministic Balance Simulation (Severn Valley Logistics)', () => {
-  it('reaches Trusted Lead on best play (both bare and with proactive lead setup)', () => {
+describe('Full 5-Week Campaign: Deterministic Balance Simulation & Integrity (Severn Valley Logistics)', () => {
+  it('reaches Trusted Lead on best play across all 40 cases (both bare and with proactive lead setup)', () => {
     const bareBest = runCampaignSimulation('best');
     expect(bareBest.endingId).toBe('trusted-lead');
     expect(bareBest.breachOccurred).toBe(false);
-    expect(bareBest.decisionsCount).toBe(9);
+    expect(bareBest.decisionsCount).toBe(40);
+    expect(bareBest.boardMeetingsCount).toBe(4);
+    expect(bareBest.weeksCompleted).toBe(5);
+    expect(bareBest.score).toBe(4000);
 
     const leadBest = runCampaignSimulation('best-with-lead-setup');
     expect(leadBest.endingId).toBe('trusted-lead');
     expect(leadBest.breachOccurred).toBe(false);
+    expect(leadBest.decisionsCount).toBe(40);
+    expect(leadBest.boardMeetingsCount).toBe(4);
     expect(leadBest.controlsBought).toContain('agent-permission-guardrails');
+    expect(leadBest.controlsBought.length).toBeGreaterThanOrEqual(5);
   });
 
-  it('ends badly on always-allow and ends Locked Down on always-deny', () => {
+  it('ends in Breach on always-allow and ends Locked Down on always-deny', () => {
     const allowRes = runCampaignSimulation('always-allow');
-    expect(['breach', 'too-open']).toContain(allowRes.endingId);
+    expect(allowRes.endingId).toBe('breach');
+    expect(allowRes.breachOccurred).toBe(true);
 
     const denyRes = runCampaignSimulation('always-deny');
     expect(denyRes.endingId).toBe('locked-down');
   });
 
-  it('keeps the campaign winnable after early carry-over mistakes and produces varied seeded runs', () => {
+  it('keeps the 5-week campaign winnable after early carry-over mistakes and produces varied seeded runs', () => {
     const recovery = runCampaignSimulation('mixed-recovery');
     expect(recovery.carryOverFlags).toContain('wide-agent-scopes');
+    expect(recovery.carryOverFlags).toContain('standing-admin');
     expect(recovery.breachOccurred).toBe(false);
     expect(['trusted-lead', 'holding-the-line']).toContain(recovery.endingId);
 
@@ -638,5 +734,48 @@ describe('Stage 1: Deterministic Balance Simulation (Severn Valley Logistics)', 
     const total = Object.values(tally).reduce((a, b) => a + b, 0);
     expect(total).toBe(200);
     expect(tally['holding-the-line'] + tally['too-open'] + tally['breach']).toBeGreaterThan(0);
+  });
+
+  it('has valid identities, policies, references, and evidence for every single request and zero em/en dashes', async () => {
+    const identityIds = new Set(GAME_DATA.identities.map((i) => i.id));
+    const policyIds = new Set(GAME_DATA.policies.map((p) => p.id));
+    const refIds = new Set(GAME_DATA.references.map((r) => r.id));
+    const evidenceIds = new Set(EVIDENCE_DATA.map((e) => e.id));
+
+    for (const req of GAME_DATA.requests) {
+      expect(identityIds.has(req.from)).toBe(true);
+      expect(policyIds.has(req.policyId)).toBe(true);
+      expect(req.references.length).toBeGreaterThanOrEqual(2);
+      for (const refId of req.references) {
+        expect(refIds.has(refId)).toBe(true);
+      }
+      expect(req.evidenceIds.length).toBeGreaterThanOrEqual(2);
+      for (const evId of req.evidenceIds) {
+        expect(evidenceIds.has(evId)).toBe(true);
+      }
+      expect(req.options).toHaveLength(4);
+      expect(req.options.filter((o) => o.grade === 'best')).toHaveLength(1);
+    }
+
+    const fsMod = (await import(/* @vite-ignore */ 'node:' + 'fs')) as {
+      readFileSync: (fileUrl: URL, encoding: string) => string;
+    };
+    const sourceFiles = [
+      'src/data/types.ts',
+      'src/data/companies.ts',
+      'src/data/controls.ts',
+      'src/data/policies.ts',
+      'src/data/game-data.ts',
+      'src/data/missions-week1-extra.ts',
+      'src/data/missions-week2.ts',
+      'src/data/missions-week3-5.ts',
+      'src/engine/state.ts',
+      'src/engine/simulation.ts',
+      'src/ui/app.ts',
+    ];
+    for (const relPath of sourceFiles) {
+      const text = fsMod.readFileSync(new URL(`../../${relPath}`, import.meta.url), 'utf-8');
+      expect(text, `Found em/en dash in ${relPath}`).not.toMatch(/[\u2013\u2014]/);
+    }
   });
 });

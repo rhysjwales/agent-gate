@@ -34,13 +34,22 @@ export type LeadDecisionType = 'escalation' | 'pattern-approval' | 'incident-esc
 
 export type DepartmentId = 'Procurement' | 'People & HR' | 'Finance' | 'IT Operations' | 'Executive';
 
-export type PolicyDomainId = 'agent-onboarding' | 'external-tickets' | 'helpdesk-resets';
+export type PolicyDomainId =
+  | 'agent-onboarding'
+  | 'external-tickets'
+  | 'helpdesk-resets'
+  | 'admin-elevation'
+  | 'access-reviews'
+  | 'jml-lifecycle'
+  | 'passkey-rollout'
+  | 'company-access-baseline';
 
 export type CarryOverFlagId =
   | 'wide-agent-scopes'
   | 'agent-payment-rights'
   | 'unchecked-helpdesk-resets'
-  | 'standing-admin';
+  | 'standing-admin'
+  | 'stale-accounts';
 
 export type ControlId =
   | 'pim'
@@ -51,7 +60,15 @@ export type ControlId =
   | 'secrets-scanning'
   | 'agent-permission-guardrails';
 
-export type FocusAreaId = 'agent-scopes' | 'ticket-triage' | 'helpdesk-checks';
+export type FocusAreaId =
+  | 'agent-scopes'
+  | 'ticket-triage'
+  | 'helpdesk-checks'
+  | 'jit-admin'
+  | 'access-cleanup'
+  | 'hr-sync'
+  | 'passkey-support'
+  | 'policy-triage';
 
 export type CompanyPackId =
   | 'severn-valley-logistics'
@@ -211,10 +228,12 @@ export interface CampaignMapMission {
 
 export interface FocusAreaDefinition {
   id: FocusAreaId;
+  week: number;
   label: string;
   shortLabel: string;
   description: string;
   effectSummary: string;
+  earlyCheckNote: string;
   targetMissionId: number;
 }
 
@@ -248,6 +267,7 @@ export interface PolicyChoiceOption {
 
 export interface PolicyDecisionArea {
   id: PolicyDomainId;
+  week: number;
   title: string;
   summary: string;
   affectedIdentities: number;

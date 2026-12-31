@@ -365,7 +365,7 @@ export function evaluateEnding(
   } else if (meters.risk > bar.risk) {
     mixedDesc = `You kept work moving without a breach, though risk crept up to ${meters.risk}/100 (delays ${meters.friction}/100). Trimming permissions and checking urgent messages will raise board trust (${meters.trust}/100).`;
   } else {
-    mixedDesc = `You got ${company.name} through the week without a breach (risk ${meters.risk}/100, delays ${meters.friction}/100), with room to sharpen your calls and raise board trust (${meters.trust}/100).`;
+    mixedDesc = `You got ${company.name} through the campaign without a breach (risk ${meters.risk}/100, delays ${meters.friction}/100), with room to sharpen your calls and raise board trust (${meters.trust}/100).`;
   }
 
   return {
@@ -424,18 +424,33 @@ export function evaluateBoardMeeting(params: {
   const trustAfter = clampMeter(currentMeters.trust + trustAdjustment);
   const budgetGranted = trustAfter >= 65 ? 4 : trustAfter >= 45 ? 3 : 2;
 
+  const weekThemes: Record<number, string> = {
+    1: 'AI helpers, outside tickets, and helpdesk checks',
+    2: 'short-term admin access and quarterly access reviews',
+    3: 'starters, movers, and leavers',
+    4: 'device login key (passkey) rollout',
+    5: 'company-wide access rules',
+  };
+  const weekTopic = weekThemes[week] || 'identity and access controls';
+
   let boardComment: string;
   if (meterDeltas.risk > riskSurgeThreshold) {
     boardComment =
       company.boardStrictness === 'lenient'
-        ? `Risk rose by ${pluralise(meterDeltas.risk, 'point')} in Week ${week}. Since you are new in the role, we are keeping things fair, but our insurer and customers expect tighter control over AI helpers and helpdesk checks next week.`
-        : `Risk jumped by ${pluralise(meterDeltas.risk, 'point')} in Week ${week}. The board expects quick fixes and tighter checks before the next review.`;
+        ? `Risk rose by ${pluralise(meterDeltas.risk, 'point')} in Week ${week}. Since we are still maturing our security habits, we are keeping things fair, but our insurer and customers expect tighter control over ${weekTopic} next week.`
+        : `Risk jumped by ${pluralise(meterDeltas.risk, 'point')} in Week ${week}. The board expects quick fixes and tighter checks on ${weekTopic} before the next review.`;
   } else if (trustAdjustment >= 4 && currentMeters.friction <= company.trustedLeadBar.friction) {
-    boardComment = `Great first week at ${company.name}. You kept risk low (${currentMeters.risk}/100) without slowing down daily work, so the board has approved ${formatCredits(budgetGranted)} for security tools.`;
+    boardComment =
+      week === 1
+        ? `Great first week at ${company.name}. You kept risk low (${currentMeters.risk}/100) without slowing down daily work, so the board has approved ${formatCredits(budgetGranted)} for security tools.`
+        : `Strong Week ${week} on ${weekTopic} at ${company.name}. Risk stayed controlled (${currentMeters.risk}/100) with smooth daily work, so the board approved ${formatCredits(budgetGranted)} for your next tools.`;
   } else if (currentMeters.friction >= 50) {
-    boardComment = `Risk stayed under control in Week ${week}, but team managers complained about delays (${currentMeters.friction}/100). Try trimming permissions or calling back rather than blocking requests outright.`;
+    boardComment = `Risk stayed under control in Week ${week}, but team managers complained about delays (${currentMeters.friction}/100). Try trimming permissions, short-term windows, or callbacks rather than blocking requests outright.`;
   } else {
-    boardComment = `Steady start in Week ${week}. Daily work kept moving smoothly, and the board has approved ${formatCredits(budgetGranted)} for your next security tools.`;
+    boardComment =
+      week === 1
+        ? `Steady start in Week 1. Daily work kept moving smoothly, and the board has approved ${formatCredits(budgetGranted)} for your next security tools.`
+        : `Steady Week ${week} handling ${weekTopic}. Daily work kept moving, and the board has approved ${formatCredits(budgetGranted)} for upcoming security tools.`;
   }
 
   const openCarryOverSummaries = carryOverFlags.map((flagId) => {
@@ -476,7 +491,7 @@ export function getEarnedSkills(
       if (req.missionId === 1) {
         addUnique('Gave AI helpers only the permissions they needed (least privilege) without blocking real work.');
       }
-      if (req.escalation.decisionType === 'pattern-approval') {
+      if (req.escalation.decisionType === 'pattern-approval' && req.missionId === 1) {
         addUnique('Locked a shared 4-bot template to one mailbox instead of opening all company email.');
       }
       if (req.missionId === 2) {
@@ -484,6 +499,21 @@ export function getEarnedSkills(
       }
       if (req.missionId === 4) {
         addUnique('Checked urgent helpdesk sign-in resets using a phone number or contact already saved by the company.');
+      }
+      if (req.missionId === 14) {
+        addUnique('Replaced permanent admin requests with short-term elevation (just-in-time, or JIT) backed by change tickets.');
+      }
+      if (req.missionId === 6) {
+        addUnique('Removed dormant accounts and split conflicting payment roles (separation of duties) during quarterly reviews.');
+      }
+      if (req.missionId === 7) {
+        addUnique('Synced system access promptly to HR starter, mover, and leaver changes.');
+      }
+      if (req.missionId === 9) {
+        addUnique('Rolled out phishing-proof device login keys (passkeys) in phases with practical fallback keys for shared devices.');
+      }
+      if (req.missionId === 12) {
+        addUnique('Set balanced company-wide Zero Trust rules that let verified work flow while routing risky cases to a human.');
       }
     }
   }
@@ -596,25 +626,85 @@ export class GameEngine {
     this.save();
   }
 
+  getPlayableMissionsForCompany(): Mission[] {
+    const company = this.getCompany();
+    return company.missionIds
+      .map((planNum) => GAME_DATA.missions.find((m) => m.planNumber === planNum))
+      .filter((m): m is Mission => Boolean(m));
+  }
+
+  getMissionsForWeek(week: number): Mission[] {
+    return this.getPlayableMissionsForCompany().filter((m) => m.week === week);
+  }
+
+  getNextPlayableMissionInWeek(week: number): number | null {
+    const nextMission = this.getMissionsForWeek(week).find(
+      (m) => !this.state.completedMissionIds.includes(m.id)
+    );
+    return nextMission ? nextMission.id : null;
+  }
+
+  getNextPlayableMissionId(): number | null {
+    const nextMission = this.getPlayableMissionsForCompany().find(
+      (m) => !this.state.completedMissionIds.includes(m.id)
+    );
+    return nextMission ? nextMission.id : null;
+  }
+
+  advanceToNextWeek() {
+    const nextMissionId = this.getNextPlayableMissionId();
+    const nextMission = this.getMission(nextMissionId);
+    if (!nextMission) {
+      this.state.screen = 'report';
+      this.save();
+      return;
+    }
+
+    this.state.currentWeek = nextMission.week;
+    this.state.weekStartMeters = { ...this.state.meters };
+    this.state.currentMissionId = nextMission.id;
+    this.state.currentRequestIndex = 0;
+    this.resetRequestState();
+
+    // Update team member default focus to match the new week if their old focus is from a completed mission
+    const newWeekFocus = FOCUS_AREAS.find((f) => f.targetMissionId === nextMission.id);
+    if (newWeekFocus) {
+      for (const member of this.state.team) {
+        const currentFocusDef = FOCUS_AREAS.find((f) => f.id === member.focusArea);
+        if (
+          !currentFocusDef ||
+          this.state.completedMissionIds.includes(currentFocusDef.targetMissionId)
+        ) {
+          member.focusArea = newWeekFocus.id;
+        }
+      }
+    }
+
+    this.state.screen = 'command-centre';
+    this.save();
+  }
+
   launchCurrentMissionBriefing() {
-    if (!this.state.currentMissionId) {
-      this.state.currentMissionId = this.getNextPlayableMissionId();
+    const nextInWeek = this.getNextPlayableMissionInWeek(this.state.currentWeek);
+    if (
+      !this.state.currentMissionId ||
+      this.state.completedMissionIds.includes(this.state.currentMissionId)
+    ) {
+      this.state.currentMissionId = nextInWeek;
     }
     if (!this.state.currentMissionId) {
-      this.runWeekBoardMeeting();
+      if (this.getNextPlayableMissionId() !== null) {
+        this.runWeekBoardMeeting();
+      } else {
+        this.state.screen = 'report';
+        this.save();
+      }
       return;
     }
     this.state.currentRequestIndex = 0;
     this.resetRequestState();
     this.state.screen = 'briefing';
     this.save();
-  }
-
-  getNextPlayableMissionId(): number | null {
-    const nextMission = GAME_DATA.missions.find(
-      (m) => !this.state.completedMissionIds.includes(m.id)
-    );
-    return nextMission ? nextMission.id : null;
   }
 
   getMission(id: number | null): Mission | undefined {
@@ -639,7 +729,10 @@ export class GameEngine {
     if (this.state.mode === 'recruiter') {
       return RECRUITER_MISSION.requestIds.length * 100;
     }
-    const totalRequests = GAME_DATA.missions.reduce((sum, m) => sum + m.requestIds.length, 0);
+    const totalRequests = this.getPlayableMissionsForCompany().reduce(
+      (sum, m) => sum + m.requestIds.length,
+      0
+    );
     return totalRequests * 100;
   }
 
@@ -660,6 +753,9 @@ export class GameEngine {
 
     if (controlId === 'pim') {
       this.state.carryOverFlags = this.state.carryOverFlags.filter((f) => f !== 'standing-admin');
+    }
+    if (controlId === 'access-review-automation') {
+      this.state.carryOverFlags = this.state.carryOverFlags.filter((f) => f !== 'stale-accounts');
     }
 
     this.save();
@@ -778,8 +874,11 @@ export class GameEngine {
       modifierNotes.push('A careful ruling stopped earlier knock-on risk from spreading.');
     }
 
-    // 2. Funded control effects
-    if (this.hasControl('agent-permission-guardrails') && request.missionId === 1) {
+    // 2. Funded control effects across all 7 controls (Weeks 1 to 5)
+    if (
+      this.hasControl('agent-permission-guardrails') &&
+      (request.missionId === 1 || request.id === 'req-12-2' || request.id === 'req-12-5')
+    ) {
       if (meters.risk > 0) {
         const cut = Math.min(3, meters.risk - 1);
         if (cut > 0) {
@@ -793,18 +892,53 @@ export class GameEngine {
       }
     }
 
-    if (this.hasControl('passkeys-admins') && request.missionId === 4 && meters.risk > 0) {
-      const reduced = Math.ceil(meters.risk / 2);
-      const saved = meters.risk - reduced;
-      meters.risk = reduced;
-      if (saved > 0) {
-        modifierNotes.push(`Device Login Keys (Passkeys) halved the helpdesk takeover risk (-${saved} risk).`);
+    if (
+      this.hasControl('identity-threat-detection') &&
+      (request.missionId === 2 ||
+        request.missionId === 4 ||
+        request.missionId === 7 ||
+        request.missionId === 12) &&
+      meters.risk > 0
+    ) {
+      const cut = Math.min(2, meters.risk - 1);
+      if (cut > 0) {
+        meters.risk -= cut;
+        modifierNotes.push(`Sign-In Threat Alerts spotted suspicious activity early (-${cut} risk).`);
       }
     }
 
     if (
+      this.hasControl('passkeys-admins') &&
+      (request.missionId === 4 ||
+        request.id === 'req-12-1' ||
+        request.id === 'req-12-4' ||
+        request.id === 'req-12-5') &&
+      meters.risk > 0
+    ) {
+      const reduced = Math.ceil(meters.risk / 2);
+      const saved = meters.risk - reduced;
+      meters.risk = reduced;
+      if (saved > 0) {
+        modifierNotes.push(`Device Login Keys (Passkeys) halved the sign-in takeover risk (-${saved} risk).`);
+      }
+    }
+
+    if (
+      this.hasControl('passkeys-admins') &&
+      request.missionId === 9 &&
+      (option.action === 'narrow' || option.action === 'time-limited') &&
+      meters.friction > 0
+    ) {
+      const saved = Math.min(2, meters.friction);
+      meters.friction -= saved;
+      modifierNotes.push(
+        `Device Login Keys (Passkeys) gave admins a head start on rollout (-${saved} delays).`
+      );
+    }
+
+    if (
       this.hasControl('helpdesk-verification') &&
-      request.missionId === 4 &&
+      (request.missionId === 4 || request.missionId === 7 || request.missionId === 12) &&
       (option.action === 'narrow' || option.action === 'time-limited') &&
       meters.friction > 0
     ) {
@@ -812,9 +946,61 @@ export class GameEngine {
       modifierNotes.push('Helpdesk Callback Kit removed delays on identity checks (0 delays).');
     }
 
-    if (this.hasControl('pim') && option.action === 'time-limited' && meters.friction > 0) {
-      meters.friction = 0;
-      modifierNotes.push('Short-Term Admin Access (PIM) removed delays on this time-limited ruling (0 delays).');
+    if (this.hasControl('pim')) {
+      if (option.action === 'time-limited' && meters.friction > 0) {
+        meters.friction = 0;
+        modifierNotes.push(
+          'Short-Term Admin Access (PIM) removed delays on this time-limited ruling (0 delays).'
+        );
+      }
+      if ((request.missionId === 14 || request.id === 'req-12-3') && meters.risk > 0) {
+        const cut = Math.min(2, meters.risk - 1);
+        if (cut > 0) {
+          meters.risk -= cut;
+          modifierNotes.push(`Short-Term Admin Access (PIM) trimmed admin exposure risk (-${cut} risk).`);
+        }
+      }
+    }
+
+    if (
+      this.hasControl('access-review-automation') &&
+      (request.missionId === 6 || request.missionId === 7)
+    ) {
+      if ((option.action === 'narrow' || option.action === 'time-limited') && meters.friction > 0) {
+        meters.friction = 0;
+        modifierNotes.push('Auto Access Checks made trimming old roles smooth (0 delays).');
+      }
+      if (meters.risk > 0) {
+        const cut = Math.min(2, meters.risk - 1);
+        if (cut > 0) {
+          meters.risk -= cut;
+          modifierNotes.push(`Auto Access Checks flagged stale roles early (-${cut} risk).`);
+        }
+      }
+    }
+
+    if (
+      this.hasControl('secrets-scanning') &&
+      (request.missionId === 6 ||
+        request.missionId === 7 ||
+        request.missionId === 9 ||
+        request.missionId === 12)
+    ) {
+      if (meters.risk > 0) {
+        const cut = Math.min(2, meters.risk - 1);
+        if (cut > 0) {
+          meters.risk -= cut;
+          modifierNotes.push(`Leaked Password Scanner caught exposed credentials early (-${cut} risk).`);
+        }
+      }
+      if (
+        request.missionId === 12 &&
+        (option.action === 'narrow' || option.action === 'time-limited') &&
+        meters.friction > 0
+      ) {
+        meters.friction = Math.max(0, meters.friction - 1);
+        modifierNotes.push('Leaked Password Scanner eased legacy credential clean-up (-1 delay).');
+      }
     }
 
     // 3. Team assignment focus effect (small, clearly explained)
@@ -829,9 +1015,9 @@ export class GameEngine {
         modifierNotes.push(
           `${member?.name || 'Your team'}'s weekly focus cut work delays by 1 on this request.`
         );
-      } else if (request.missionId === 1 && (option.action === 'narrow' || option.action === 'time-limited')) {
+      } else if (option.grade === 'best') {
         modifierNotes.push(
-          `${member?.name || 'Your team'}'s early check spotted the extra permissions before you ruled.`
+          `${member?.name || 'Your team'}'s weekly focus prepared the clues before you ruled.`
         );
       }
     }
@@ -1000,8 +1186,13 @@ export class GameEngine {
     ];
     const resolvedIds = new Set(this.state.decisions.map((d) => d.requestId));
 
+    const activeMissions = this.getPlayableMissionsForCompany();
+    const activeRequestIds = new Set(activeMissions.flatMap((m) => m.requestIds));
+
     return departments.map((dept) => {
-      const deptReqs = GAME_DATA.requests.filter((r) => r.escalation.department === dept);
+      const deptReqs = GAME_DATA.requests.filter(
+        (r) => activeRequestIds.has(r.id) && r.escalation.department === dept
+      );
       const openEscalations = deptReqs.filter((r) => !resolvedIds.has(r.id)).length;
       const deptDecisions = this.state.decisions.filter((d) =>
         deptReqs.some((r) => r.id === d.requestId)
@@ -1013,8 +1204,8 @@ export class GameEngine {
       let statusLabel = 'Steady';
       let note =
         openEscalations > 0
-          ? `${pluralise(openEscalations, 'request')} waiting for your call.`
-          : 'All Week 1 requests handled.';
+          ? `${pluralise(openEscalations, 'request')} waiting across the campaign.`
+          : 'All campaign requests handled.';
 
       if (hasFail) {
         status = 'at-risk';
@@ -1025,7 +1216,7 @@ export class GameEngine {
         statusLabel = openEscalations > 0 ? 'Waiting' : 'Watch';
         note = hasPoor
           ? 'A strict block caused work delays for this team.'
-          : `${pluralise(openEscalations, 'request')} waiting for your call.`;
+          : `${pluralise(openEscalations, 'request')} waiting across the campaign.`;
       }
 
       return {
@@ -1083,7 +1274,7 @@ export class GameEngine {
 
     let md = `# Agent Gate: 2027 Cyber Defence Sim - End Report\n\n`;
     md += `- **Company:** ${company.name} (${company.levelLabel} - ${company.sector})\n`;
-    md += `- **Mode:** ${this.state.mode === 'recruiter' ? 'Recruiter Mode' : 'Campaign (Week 1)'}\n`;
+    md += `- **Mode:** ${this.state.mode === 'recruiter' ? 'Recruiter Mode' : 'Campaign (Weeks 1 to 5)'}\n`;
     md += `- **Ending:** ${ending.title} (${ending.verdictTag}) - ${ending.description}\n`;
     md += `- **Final Score:** ${this.state.score} / ${maxScore}\n`;
     md += `- **Risk:** ${meters.risk}/100 (Trusted Lead target: ${company.trustedLeadBar.risk} or less)\n`;
@@ -1196,18 +1387,24 @@ export class GameEngine {
       if (this.state.mode === 'recruiter') {
         this.state.screen = 'report';
       } else {
-        const nextMissionId = this.getNextPlayableMissionId();
-        if (nextMissionId !== null) {
-          this.state.currentMissionId = nextMissionId;
+        const nextInWeek = this.getNextPlayableMissionInWeek(this.state.currentWeek);
+        if (nextInWeek !== null) {
+          this.state.currentMissionId = nextInWeek;
           this.state.currentRequestIndex = 0;
           this.state.screen = 'briefing';
           this.resetRequestState();
-        } else {
+        } else if (this.getNextPlayableMissionId() !== null) {
           this.runWeekBoardMeeting();
           return;
+        } else {
+          this.state.screen = 'report';
         }
       }
     } else if (this.state.screen === 'board-meeting') {
+      if (this.getNextPlayableMissionId() !== null) {
+        this.advanceToNextWeek();
+        return;
+      }
       this.state.screen = 'report';
     }
     this.save();
