@@ -184,9 +184,9 @@ export const SAMPLE_UK_SME_PROMPT = `Hi AI assistant, please draft a short incid
    - Service Principal Object ID: 11111111-aaaa-4111-8111-111111111111
    - Source firewall IP: 198.51.100.42 -> internal jump host 10.24.8.15
    - Leaked OpenAI key found in test script: sk-proj-9a8b7c6d5e4f3a2b1c0d9e8f7a6b
-   - Legacy GitHub PAT: ghp_1a2B3c4D5e6F7g8H9i0J1k2L3m4N5o6P7q8R
-   - AWS IAM key from CI log: AKIAIOSFODNN7EXAMPLE
-   - Bearer token fragment: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkZha2UgVXNlciJ9.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c
+   - Legacy GitHub PAT: ghp_[REDACTED-SAMPLE]
+   - AWS IAM key from CI log: AKIA[EXAMPLE-KEY]
+   - Bearer token fragment: eyJ[REDACTED-SAMPLE].payload.signature
 
 Please summarise the next three remediation actions in plain British English without including any sensitive identifiers.`;
 
@@ -195,5 +195,5 @@ Caller claimed to be Claire Owen (finance.director@severnvalleylogistics.example
 Callback number supplied by caller: 07700 900412 (did not match HRIS office line 01656 123456 at depot CF31 1AA).
 Target Entra Tenant: 11111111-2222-4333-8444-555555555555
 Source VPN IP observed: 203.0.113.77 -> gateway 10.10.4.1
-Unrotated CI token found in related build log: ghp_9Z8y7X6w5V4u3T2s1R0q9P8o7N6m5L4k3J2i
+Unrotated CI token found in related build log: ghp_[REDACTED-SAMPLE]
 BACS hold placed on sort code 20-00-00 account number 11223344 pending SOC review.`;

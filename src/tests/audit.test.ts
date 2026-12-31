@@ -494,8 +494,8 @@ describe('Ported UK PII Sanitiser Rules (from ai-identity-risk-check)', () => {
       '198.51.100.42',
       'sk-proj-',
       'ghp_',
-      'AKIAIOSFODNN7EXAMPLE',
-      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9',
+      'AKIA[EXAMPLE-KEY]',
+      'eyJ[REDACTED-SAMPLE]',
     ]) {
       expect(res.sanitisedText).not.toContain(secret);
     }
@@ -503,6 +503,11 @@ describe('Ported UK PII Sanitiser Rules (from ai-identity-risk-check)', () => {
     const logRes = sanitiseUkPii(SAMPLE_INCIDENT_LOG);
     expect(logRes.totalRedactions).toBeGreaterThanOrEqual(8);
     expect(logRes.sanitisedText).not.toContain('finance.director@severnvalleylogistics.example');
+    expect(logRes.sanitisedText).not.toContain('ghp_[REDACTED-SAMPLE]');
+    const sampleForms = sanitiseUkPii('Token ghp_[REDACTED-SAMPLE] and key AKIA[EXAMPLE-KEY].');
+    expect(sampleForms.sanitisedText).not.toContain('ghp_[REDACTED-SAMPLE]');
+    expect(sampleForms.sanitisedText).not.toContain('AKIA[EXAMPLE-KEY]');
+    expect(sampleForms.sanitisedText).toContain('[API_TOKEN_');
     expect(logRes.sanitisedText).not.toContain('CF31 1AA');
 
     // Category toggle

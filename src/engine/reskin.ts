@@ -78,7 +78,7 @@ function buildRulesForCompany(
   const sectorRulesByCompany: Record<Exclude<CompanyPackId, 'severn-valley-logistics'>, ReplacementRule[]> = {
     'taff-vale-housing': [
       // Regional city lists & specific multi-word locations FIRST (prevents duplicate Cardiff)
-      { pattern: /Bristol, Cardiff, Gloucester, Exeter/g, replacement: 'Cardiff, Pontypridd, Merthyr, Bridgend' },
+      { pattern: /Bristol, Cardiff, Gloucester, Exeter/g, replacement: 'Cardiff, Pontypridd, Merthyr, Barry' },
       { pattern: /Bristol and Cardiff depots/g, replacement: 'Cardiff and Pontypridd estate offices' },
       { pattern: /Bristol & Cardiff depots/g, replacement: 'Cardiff & Pontypridd estate offices' },
       { pattern: /Bristol & Cardiff Depots/g, replacement: 'Cardiff & Pontypridd Estate Offices' },
@@ -96,7 +96,7 @@ function buildRulesForCompany(
       { pattern: /Bristol billing/g, replacement: 'Cardiff rent billing' },
       { pattern: /\bBristol\b/g, replacement: 'Cardiff' },
       { pattern: /\bGloucester\b/g, replacement: 'Merthyr' },
-      { pattern: /\bExeter\b/g, replacement: 'Bridgend' },
+      { pattern: /\bExeter\b/g, replacement: 'Barry' },
       { pattern: /M4 & M5 delivery corridors/g, replacement: 'South Wales Valleys estate routes' },
 
       // Suppliers & external domains
@@ -237,7 +237,7 @@ function buildRulesForCompany(
 
       // Regional city lists & specific multi-word locations FIRST (London HQ + Cardiff Operations Centre)
       { pattern: /Bristol, Cardiff, Gloucester, Exeter/g, replacement: 'London, Cardiff, Manchester, Edinburgh' },
-      { pattern: /Cardiff, Pontypridd, Merthyr, Bridgend/g, replacement: 'London, Cardiff, Manchester, Edinburgh' },
+      { pattern: /Cardiff, Pontypridd, Merthyr, Barry/g, replacement: 'London, Cardiff, Manchester, Edinburgh' },
       { pattern: /Cardiff and Pontypridd/g, replacement: 'London and Cardiff' },
       { pattern: /Pontypridd and Merthyr/g, replacement: 'London and Cardiff' },
       { pattern: /Bristol and Cardiff depots/g, replacement: 'London and Cardiff clearing hubs' },
@@ -265,7 +265,7 @@ function buildRulesForCompany(
       { pattern: /South Wales/g, replacement: 'London and Cardiff' },
       { pattern: /\bPontypridd\b/g, replacement: 'Cardiff' },
       { pattern: /\bMerthyr\b/g, replacement: 'Manchester' },
-      { pattern: /\bBridgend\b/g, replacement: 'Edinburgh' },
+      { pattern: /\bBarry\b/g, replacement: 'Edinburgh' },
       { pattern: /\bNewport\b/g, replacement: 'Cardiff' },
       { pattern: /M4 & M5 delivery corridors/g, replacement: 'UK merchant onboarding routes' },
 
@@ -577,7 +577,7 @@ function buildRulesForCompany(
 
       // Regional city lists & specific multi-word locations FIRST
       { pattern: /Bristol, Cardiff, Gloucester, Exeter/g, replacement: 'Swansea, Cardiff, Aberystwyth, Wrexham' },
-      { pattern: /Cardiff, Pontypridd, Merthyr, Bridgend/g, replacement: 'Swansea, Cardiff, Aberystwyth, Wrexham' },
+      { pattern: /Cardiff, Pontypridd, Merthyr, Barry/g, replacement: 'Swansea, Cardiff, Aberystwyth, Wrexham' },
       { pattern: /London, Cardiff, Manchester, Edinburgh/g, replacement: 'Swansea, Cardiff, Aberystwyth, Wrexham' },
       { pattern: /London HQ and Cardiff Hub/g, replacement: 'Swansea Control Centre and Cardiff Treatment Hub' },
       { pattern: /London HQ \+ Cardiff Hub/g, replacement: 'Swansea Control Centre + Cardiff Treatment Hub' },
@@ -613,7 +613,7 @@ function buildRulesForCompany(
       { pattern: /\bBath\b/g, replacement: 'Carmarthen' },
       { pattern: /\bPontypridd\b/g, replacement: 'Aberystwyth' },
       { pattern: /\bMerthyr\b/g, replacement: 'Wrexham' },
-      { pattern: /\bBridgend\b/g, replacement: 'Carmarthen' },
+      { pattern: /\bBarry\b/g, replacement: 'Carmarthen' },
       { pattern: /\bNewport\b/g, replacement: 'Wrexham' },
       { pattern: /South Wales Valleys/g, replacement: 'Welsh treatment plant network' },
       { pattern: /M4 & M5 delivery corridors/g, replacement: 'Welsh clean-water supply corridors' },

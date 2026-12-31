@@ -105,10 +105,10 @@ export const ALL_PII_CATEGORY_IDS: readonly PiiCategoryId[] =
   PII_CATEGORIES.map((category) => category.id);
 
 const JWT_REGEX =
-  /\beyJ[A-Za-z0-9_-]{4,}\.eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\b/g;
+  /\beyJ[A-Za-z0-9_-]{4,}\.eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\b|eyJ\[REDACTED-SAMPLE\]\.payload\.signature/g;
 
 const API_KEY_REGEX =
-  /\b(?:sk-proj-[A-Za-z0-9_-]{12,}|sk-(?:live|test)?-?[A-Za-z0-9_-]{12,}|sk_(?:live|test)_[A-Za-z0-9]{12,}|(?:ghp|gho|ghu|ghs)_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16})\b/g;
+  /\b(?:sk-proj-[A-Za-z0-9_-]{12,}|sk-(?:live|test)?-?[A-Za-z0-9_-]{12,}|sk_(?:live|test)_[A-Za-z0-9]{12,}|(?:ghp|gho|ghu|ghs)_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16})\b|(?:ghp|gho|ghu|ghs)_\[REDACTED-SAMPLE\]|AKIA\[EXAMPLE-KEY\]/g;
 
 const AZURE_GUID_REGEX =
   /\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b/g;

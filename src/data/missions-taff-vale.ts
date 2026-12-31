@@ -1143,7 +1143,7 @@ export const TAFF_VALE_REQUESTS: Request[] = [
       carryOverNote: 'Knock-on risk (carry-over): earlier stale-account, rogue OAuth app, or permanent-admin issues make an open contractor template doubly risky ahead of Week 5. Risk costs rise by 35%.',
       signInTelemetry: {
         sourceIp: '18 regional South Wales maintenance suppliers',
-        location: 'Cardiff, Pontypridd, Merthyr, Bridgend contractors',
+        location: 'Cardiff, Pontypridd, Merthyr, Barry contractors',
         mfaStatus: 'Covers 45 external guest logins across repairs & compliance portals',
         riskSignal: 'External auditors specifically check supplier access expiry and UK GDPR tenant data separation.',
       },
