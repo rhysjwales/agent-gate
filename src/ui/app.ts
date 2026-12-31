@@ -32,6 +32,11 @@ import {
   DrillState,
   renderDrillWorkbench,
 } from '../drill/drillUi';
+import {
+  AuditWorkbenchState,
+  createInitialAuditState,
+  renderAuditWorkbench,
+} from '../audit/auditUi';
 
 export class App {
   engine: GameEngine;
@@ -43,6 +48,7 @@ export class App {
   showGuideDrawer = false;
   hasSeenHowItWorks = false;
   drillState: DrillState = createInitialDrillState();
+  auditState: AuditWorkbenchState = createInitialAuditState();
   themeController: ThemeController;
   theme: Theme;
 
@@ -1032,16 +1038,16 @@ export class App {
         el('article', { className: 'hub-card hub-card-audit', 'data-hub-card': 'audit' }, [
           el('div', { className: 'hub-card-head' }, [
             el('span', { className: 'hub-card-index mono' }, ['03 / Audit']),
-            el('span', { className: 'hub-card-pill mono' }, ['Offline Tool']),
+            el('span', { className: 'hub-card-pill mono' }, ['Live: 3 Offline Tools']),
           ]),
           el('h2', { className: 'hub-card-title' }, ['Audit']),
           el('p', { className: 'hub-card-desc' }, [
-            'Offline Entra AI Identity Auditor and AI Identity Risk Check: inspect sample tenant findings, review dry-run PowerShell scripts, generate client-side exports, and track actions in a reset ledger.',
+            'Full offline Audit Workbench combining Entra AI Identity Auditor and AI Identity Risk Check: inspect Severn Valley demo findings, run Entra Risk Checks, sanitise UK PII, export JSON/CSV/Markdown reports, preview dry-run PowerShell scripts, and log checks in an in-memory reset ledger.',
           ]),
           el('ul', { className: 'hub-card-tags', 'aria-label': 'Audit workbench features' }, [
-            el('li', { className: 'hub-tag' }, ['Entra AI Identity Auditor']),
-            el('li', { className: 'hub-tag' }, ['AI Identity Risk Check']),
-            el('li', { className: 'hub-tag' }, ['Dry-Run PowerShell, Exports & Reset Ledger']),
+            el('li', { className: 'hub-tag' }, ['Entra AI Identity Auditor & Exports']),
+            el('li', { className: 'hub-tag' }, ['AI Identity Risk Check & UK PII Sanitiser']),
+            el('li', { className: 'hub-tag' }, ['Dry-Run PowerShell & Helpdesk Reset Ledger']),
           ]),
           el('div', { className: 'hub-card-actions' }, [
             el(
@@ -1129,129 +1135,17 @@ export class App {
   // =========================================================================
 
   renderAudit() {
-    const auditModules = [
-      {
-        code: 'Module 01',
-        badge: 'Offline PowerShell & Exports',
-        title: 'Entra AI Identity Auditor',
-        summary:
-          'Inspect sample Microsoft Entra ID AI agent registrations, over-broad Microsoft Graph application permissions, stale credentials, dry-run PowerShell remediation scripts, client-side exports, and an in-memory reset ledger.',
-        highlights: [
-          'Dry-run PowerShell remediation preview (no live tenant connection)',
-          'Client-side JSON, CSV and Markdown report exports',
-          'In-memory reset ledger with zero browser storage',
-        ],
+    return renderAuditWorkbench(this.auditState, {
+      theme: this.theme,
+      onToggleTheme: () => this.toggleTheme(),
+      onBackToHub: () => {
+        this.resetDeskViewState();
+        this.engine.resetToTitle();
+        syncUrlQueryForScreen('title');
+        this.render();
       },
-      {
-        code: 'Module 02',
-        badge: 'Self-Assessment',
-        title: 'AI Identity Risk Check',
-        summary:
-          'Run a structured offline readiness check across AI agent delegation, Conditional Access coverage, human-in-the-loop approvals, and break-glass governance with plain-English next steps.',
-        highlights: [
-          'Plain-English risk summary for security leads and boards',
-          'Mapped to least privilege, phishing-resistant MFA, and secret hygiene',
-          '100% client-side with zero network calls or tracking',
-        ],
-      },
-    ];
-
-    return el('div', { className: 'screen-workbench', 'data-screen': 'audit' }, [
-      el('div', { className: 'title-topbar' }, [
-        el(
-          'button',
-          {
-            type: 'button',
-            className: 'ghost',
-            onclick: () => {
-              this.resetDeskViewState();
-              this.engine.resetToTitle();
-              syncUrlQueryForScreen('title');
-              this.render();
-            },
-          },
-          ['Back to Hub']
-        ),
-        el(
-          'button',
-          {
-            type: 'button',
-            className: 'theme-toggle',
-            'data-theme-toggle': 'long',
-            'aria-label': `Switch to ${this.theme === 'dark' ? 'light' : 'dark'} theme`,
-            onclick: () => this.toggleTheme(),
-          },
-          [this.theme === 'dark' ? 'Light Theme' : 'Dark Theme']
-        ),
-      ]),
-
-      el('div', { className: 'section-intro' }, [
-        el('span', { className: 'console-eyebrow' }, ['Audit Workbench // ?tab=audit']),
-        el('h1', { className: 'page-heading' }, ['Audit']),
-        el('p', { className: 'briefing-text' }, [
-          'Offline Entra AI Identity Auditor and AI Identity Risk Check: dry-run PowerShell scripts, client-side exports, and a reset ledger running 100% in your browser with sample data.',
-        ]),
-      ]),
-
-      el(
-        'div',
-        { className: 'workbench-grid workbench-grid-two' },
-        auditModules.map((mod) =>
-          el('article', { className: 'workbench-card' }, [
-            el('div', { className: 'hub-card-head' }, [
-              el('span', { className: 'hub-card-index mono' }, [mod.code]),
-              el('span', { className: 'hub-card-pill mono' }, [mod.badge]),
-            ]),
-            el('h2', { className: 'workbench-card-title' }, [mod.title]),
-            el('p', { className: 'workbench-card-desc' }, [mod.summary]),
-            el(
-              'ul',
-              { className: 'workbench-highlights' },
-              mod.highlights.map((item) => el('li', {}, [item]))
-            ),
-          ])
-        )
-      ),
-
-      el('section', { className: 'workbench-ready-banner' }, [
-        el('div', { className: 'workbench-ready-copy' }, [
-          el('strong', {}, ['Offline Audit Workbench Route Ready']),
-          el('p', { className: 'mini-sub' }, [
-            'This route (?tab=audit) is wired for the offline Entra AI Identity Auditor and AI Identity Risk Check port. No tenant credentials are ever requested and zero network calls are made.',
-          ]),
-        ]),
-        el('div', { className: 'screen-actions' }, [
-          el(
-            'button',
-            {
-              type: 'button',
-              className: 'primary',
-              onclick: () => {
-                this.resetDeskViewState();
-                this.engine.resetToTitle();
-                syncUrlQueryForScreen('title');
-                this.render();
-              },
-            },
-            ['Back to Hub']
-          ),
-          el(
-            'button',
-            {
-              type: 'button',
-              className: 'ghost',
-              onclick: () => {
-                this.engine.state.screen = 'title';
-                this.engine.openCaseFiles(null);
-                syncUrlQueryForScreen('case-files');
-                this.render();
-              },
-            },
-            ['Browse Case Files']
-          ),
-        ]),
-      ]),
-    ]);
+      onRender: () => this.render(),
+    });
   }
 
   // =========================================================================
