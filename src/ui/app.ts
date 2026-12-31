@@ -1,4 +1,6 @@
 import {
+  BadgeId,
+  BadgeResult,
   createDailyChallenge,
   EndingId,
   formatBreachEventText,
@@ -13,6 +15,7 @@ import {
   getOptionLabel,
   MetersState,
   pluralise,
+  RankResult,
 } from '../engine/state';
 import { el, svgEl, clear } from './utils';
 import { Theme, ThemeController, ThemeEnvironment } from './theme';
@@ -1600,6 +1603,239 @@ export class App {
     ]);
   }
 
+  renderBadgeIconSvg(id: BadgeId, earned: boolean): SVGElement {
+    const stroke = earned ? 'var(--color-trust)' : 'var(--color-text-muted)';
+    if (id === 'least-privilege') {
+      return svgEl(
+        'svg',
+        { class: 'badge-icon', viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': 'true' },
+        [
+          svgEl('rect', { x: '5', y: '11', width: '14', height: '10', rx: '2', stroke, 'stroke-width': '2' }),
+          svgEl('path', { d: 'M8 11V7a4 4 0 0 1 8 0v4', stroke, 'stroke-width': '2', 'stroke-linecap': 'round' }),
+        ]
+      );
+    }
+    if (id === 'checked-the-caller') {
+      return svgEl(
+        'svg',
+        { class: 'badge-icon', viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': 'true' },
+        [
+          svgEl('path', {
+            d: 'M6.5 4.5h3l1.5 4-2 1.5a11 11 0 0 0 5 5l1.5-2 4 1.5v3a2 2 0 0 1-2 2C10.5 19.5 4.5 13.5 4.5 6.5a2 2 0 0 1 2-2Z',
+            stroke,
+            'stroke-width': '1.9',
+            'stroke-linejoin': 'round',
+          }),
+          svgEl('path', {
+            d: 'M14 6.5l2 2 4-4',
+            stroke,
+            'stroke-width': '2',
+            'stroke-linecap': 'round',
+            'stroke-linejoin': 'round',
+          }),
+        ]
+      );
+    }
+    if (id === 'caught-sentry') {
+      return svgEl(
+        'svg',
+        { class: 'badge-icon', viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': 'true' },
+        [
+          svgEl('polygon', {
+            points: '12,2.5 20.5,7.2 20.5,16.8 12,21.5 3.5,16.8 3.5,7.2',
+            stroke,
+            'stroke-width': '1.9',
+          }),
+          svgEl('circle', { cx: '12', cy: '12', r: '3.2', stroke, 'stroke-width': '1.9' }),
+        ]
+      );
+    }
+    if (id === 'clean-leavers') {
+      return svgEl(
+        'svg',
+        { class: 'badge-icon', viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': 'true' },
+        [
+          svgEl('circle', { cx: '9.5', cy: '8', r: '3.5', stroke, 'stroke-width': '1.9' }),
+          svgEl('path', {
+            d: 'M3.5 19c0-3 2.7-5 6-5s6 2 6 5',
+            stroke,
+            'stroke-width': '1.9',
+            'stroke-linecap': 'round',
+          }),
+          svgEl('path', {
+            d: 'M16 11l2 2 3.5-3.5',
+            stroke,
+            'stroke-width': '2',
+            'stroke-linecap': 'round',
+            'stroke-linejoin': 'round',
+          }),
+        ]
+      );
+    }
+    return svgEl(
+      'svg',
+      { class: 'badge-icon', viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': 'true' },
+      [
+        svgEl('path', {
+          d: 'M6 3.5h9l4 4v13H6v-17Z',
+          stroke,
+          'stroke-width': '1.9',
+          'stroke-linejoin': 'round',
+        }),
+        svgEl('path', {
+          d: 'M9 12.5l2 2 4-4',
+          stroke,
+          'stroke-width': '2',
+          'stroke-linecap': 'round',
+          'stroke-linejoin': 'round',
+        }),
+      ]
+    );
+  }
+
+  renderRankInlinePill(rank: RankResult, label = 'Lead Rank') {
+    return el(
+      'div',
+      {
+        className: `rank-inline-pill rank-tone-${rank.tone}`,
+        'data-report-rank': 'true',
+        'data-rank-id': rank.id,
+      },
+      [
+        el('span', { className: 'rank-inline-label mono' }, [label]),
+        el('strong', { className: 'rank-inline-title' }, [rank.title]),
+        el('span', { className: 'rank-inline-tier mono' }, [`Tier ${rank.tier} of 5`]),
+      ]
+    );
+  }
+
+  renderCommandCentreRankBadgesStrip() {
+    const rank = this.engine.getRank();
+    const badges = this.engine.getBadges();
+    const earnedCount = badges.filter((b) => b.earned).length;
+    const rankLabel =
+      this.engine.state.decisions.length > 0 ? 'Current Lead Rank' : 'Starting Lead Rank';
+
+    return el(
+      'section',
+      {
+        className: 'command-card rank-badges-strip',
+        'data-rank-badges-strip': 'command-centre',
+        'aria-label': 'Session rank and badges',
+      },
+      [
+        el('div', { className: 'rank-strip-head' }, [
+          el('div', { className: 'rank-strip-rank' }, [
+            el('span', { className: 'rank-strip-kicker mono' }, [rankLabel]),
+            el('div', { className: 'rank-strip-title-row' }, [
+              el(
+                'strong',
+                {
+                  className: `rank-strip-name rank-tone-${rank.tone}`,
+                  'data-command-rank': rank.id,
+                },
+                [rank.title]
+              ),
+              el('span', { className: 'rank-tier-chip mono' }, [`Tier ${rank.tier}/5`]),
+            ]),
+          ]),
+          el('div', { className: 'rank-strip-meta' }, [
+            el('span', { className: 'badge-count-chip mono' }, [
+              `${earnedCount}/${badges.length} badges`,
+            ]),
+            el('span', { className: 'rank-session-note mono' }, ['Session only']),
+          ]),
+        ]),
+        el(
+          'ul',
+          { className: 'badge-strip-list', 'aria-label': 'Campaign session badges' },
+          badges.map((badge: BadgeResult) =>
+            el(
+              'li',
+              {
+                className: `badge-strip-pill status-${badge.status}`,
+                'data-badge-id': badge.id,
+                'data-badge-earned': String(badge.earned),
+                title: `${badge.title}: ${badge.shortCriteria}`,
+              },
+              [
+                this.renderBadgeIconSvg(badge.id, badge.earned),
+                el('span', { className: 'badge-strip-name' }, [badge.title]),
+                el('span', { className: 'badge-strip-progress mono' }, [
+                  badge.earned ? 'Earned' : badge.status === 'missed' ? 'Missed' : badge.progressLabel,
+                ]),
+              ]
+            )
+          )
+        ),
+      ]
+    );
+  }
+
+  renderReportRankAndBadgesSection(rank: RankResult, badges: BadgeResult[], scorePct: number) {
+    const company = this.engine.getCompany();
+    const ending = this.engine.getEnding();
+    const earnedCount = badges.filter((b) => b.earned).length;
+
+    return el(
+      'section',
+      {
+        className: 'report-section rank-badges-report',
+        'data-report-badges': 'true',
+        'aria-label': 'Lead rank and session badges',
+      },
+      [
+        el('div', { className: 'command-card-head' }, [
+          el('h2', {}, ['Lead Rank & Session Badges']),
+          el('span', { className: 'mono rank-session-summary' }, [
+            `${earnedCount}/${badges.length} earned | Session only`,
+          ]),
+        ]),
+        el('div', { className: `rank-summary-box rank-tone-${rank.tone}` }, [
+          el('div', { className: 'rank-summary-main' }, [
+            el('span', { className: 'rank-strip-kicker mono' }, [`Lead Rank // Tier ${rank.tier} of 5`]),
+            el('h3', { className: 'rank-summary-title' }, [rank.title]),
+            el('p', { className: 'mini-sub' }, [rank.description]),
+          ]),
+          el('div', { className: 'rank-summary-basis mono' }, [
+            `Ending: ${ending.title} | Score: ${scorePct}% | Company: ${company.levelLabel}`,
+          ]),
+        ]),
+        el(
+          'div',
+          { className: 'badge-report-grid' },
+          badges.map((badge) =>
+            el(
+              'article',
+              {
+                className: `badge-report-card ${badge.earned ? 'is-earned' : 'is-unearned'}`,
+                'data-badge-id': badge.id,
+                'data-badge-earned': String(badge.earned),
+              },
+              [
+                el('div', { className: 'badge-report-top' }, [
+                  el('div', { className: 'badge-report-title-row' }, [
+                    this.renderBadgeIconSvg(badge.id, badge.earned),
+                    el('h3', { className: 'badge-report-title' }, [badge.title]),
+                  ]),
+                  el(
+                    'span',
+                    { className: `badge-status-pill ${badge.earned ? 'earned' : 'unearned'} mono` },
+                    [badge.earned ? 'Earned' : 'Not Earned']
+                  ),
+                ]),
+                el('p', { className: 'badge-report-desc' }, [badge.description]),
+                el('span', { className: 'badge-report-progress mono' }, [
+                  `Progress: ${badge.progressLabel}`,
+                ]),
+              ]
+            )
+          )
+        ),
+      ]
+    );
+  }
+
   // =========================================================================
   // SCREEN: COMMAND CENTRE (HOME DESK)
   // =========================================================================
@@ -1750,6 +1986,8 @@ export class App {
             ),
           ]),
         ]),
+
+        this.renderCommandCentreRankBadgesStrip(),
 
         el('section', { className: 'command-card' }, [
           el('div', { className: 'command-card-head' }, [
@@ -3734,6 +3972,8 @@ export class App {
     const company = this.engine.getCompany();
     const meters: MetersState = this.engine.state.meters;
     const ending = this.engine.getEnding();
+    const rank = this.engine.getRank();
+    const badges = this.engine.getBadges();
     const stats = this.engine.getReportStats();
     const skills = this.engine.getEarnedSkills();
     const maxScore = this.engine.getMaxPossibleScore();
@@ -3756,6 +3996,7 @@ export class App {
           el('div', { className: 'debrief-ending' }, [
             el('span', { className: `verdict-stamp tone-${ending.tone}` }, [ending.verdictTag]),
             el('h1', { className: 'debrief-title' }, [ending.title]),
+            this.renderRankInlinePill(rank),
             el('p', { className: 'mono', style: 'font-size: 0.78rem; color: var(--color-text-muted);' }, [
               `${company.name} | Goal: Risk ${company.trustedLeadBar.risk} or less, Delays ${company.trustedLeadBar.friction} or less, Trust ${company.trustedLeadBar.trust}+`,
             ]),
@@ -3806,6 +4047,10 @@ export class App {
           this.renderMeter('Trust', meters.trust, meters.trust, 0, 'trust'),
         ]),
       ]),
+
+      this.engine.state.mode === 'campaign'
+        ? this.renderReportRankAndBadgesSection(rank, badges, scorePct)
+        : null,
 
       this.engine.state.mode === 'campaign'
         ? el('section', { className: 'report-section' }, [
@@ -4007,6 +4252,7 @@ export class App {
     const displayDate = daily?.displayDate || dateKey;
     const meters: MetersState = this.engine.state.meters;
     const ending = this.engine.getEnding();
+    const rank = this.engine.getRank();
     const stats = this.engine.getReportStats();
     const maxScore = this.engine.getMaxPossibleScore();
     const scorePct = maxScore > 0 ? Math.round((this.engine.state.score / maxScore) * 100) : 0;
@@ -4044,6 +4290,7 @@ export class App {
               `Daily Challenge // ${dateKey}`,
             ]),
             el('h1', { className: 'debrief-title' }, ['Daily Challenge Report']),
+            this.renderRankInlinePill(rank, 'Daily Rank'),
             el('p', { className: 'mono daily-report-meta' }, [
               `${displayDate} (${dateKey}, UK) | ${company.name} | Verdict: ${ending.title}`,
             ]),
@@ -4181,6 +4428,7 @@ export class App {
     const endless = this.engine.state.endless;
     const company = this.engine.getCompany();
     const meters: MetersState = this.engine.state.meters;
+    const rank = this.engine.getRank();
     const stats = this.engine.getReportStats();
     const decisions = this.engine.state.decisions;
     const isBreach =
@@ -4251,6 +4499,7 @@ export class App {
               isBreach ? 'Security Breach // Risk 100/100' : `Shift Ended // Wave ${waveReached}`,
             ]),
             el('h1', { className: 'debrief-title' }, ['Endless Shift Report']),
+            this.renderRankInlinePill(rank, 'Shift Rank'),
             el('p', { className: 'mono daily-report-meta' }, [
               `Seed ${seed} | Reached Wave ${waveReached} (${company.name}) | ${
                 isBreach ? 'Ended by Breach' : 'Ended by Player'

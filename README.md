@@ -32,6 +32,7 @@ The home screen at [https://rhysj.wales/tools/agent-gate/](https://rhysj.wales/t
 - **Case Files:** three real-world identity incidents, MGM Resorts (2023), Microsoft Midnight Blizzard (2024) and Snowflake customer accounts (2024), linked to public sources.
 - **Daily Challenge:** [https://rhysj.wales/tools/agent-gate/?mode=daily](https://rhysj.wales/tools/agent-gate/?mode=daily). Five requests seeded from the UK date. Nothing is saved.
 - **Endless Mode:** [https://rhysj.wales/tools/agent-gate/?mode=endless](https://rhysj.wales/tools/agent-gate/?mode=endless). A continuous shift in waves of three requests, getting harder as the waves go on. Nothing is saved.
+- **Ranks and badges:** shown during the session on the command centre and the final report. They are not saved.
 
 ## Companies
 

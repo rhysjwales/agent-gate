@@ -70,21 +70,50 @@ import {
   prepareEndlessWave,
 } from './endless';
 
+import {
+  BADGE_DEFINITIONS,
+  BadgeDefinition,
+  BadgeId,
+  BadgeResult,
+  BadgeStatus,
+  evaluateBadges,
+  evaluateRank,
+  RANK_TIERS,
+  RankId,
+  RankResult,
+  RankTier,
+  RankTone,
+} from './ranks';
+
 export type { MetersState };
 export type { HubRouteScreen };
 export type { DailyChallengeSet };
 export type { EndlessEndReason, EndlessRiskPressure, EndlessShiftState };
+export type {
+  BadgeDefinition,
+  BadgeId,
+  BadgeResult,
+  BadgeStatus,
+  RankId,
+  RankResult,
+  RankTier,
+  RankTone,
+};
 export {
+  BADGE_DEFINITIONS,
   createDailyChallenge,
   createEndlessShift,
   DAILY_CHALLENGE_REQUEST_COUNT,
   ENDLESS_MISSION_ID,
   ENDLESS_WAVE_SIZE,
+  evaluateBadges,
+  evaluateRank,
   generateEndlessSeed,
   getEndlessCompanyForWave,
   getEndlessRequestPool,
   getEndlessRiskPressure,
   getTodayUkDateString,
+  RANK_TIERS,
   resolveInitialScreenFromSearch,
 };
 
@@ -277,6 +306,12 @@ function findRawRequestById(id: string): Request | undefined {
     CAMBRIAN_WATER_REQUESTS.find((r) => r.id === id)
   );
 }
+
+const UNRELIABLE_SENTRY_REQUEST_IDS = new Set<string>(
+  [...GAME_DATA.requests, ...CAMBRIAN_WATER_REQUESTS]
+    .filter((r) => !r.sentry.reliable)
+    .map((r) => r.id)
+);
 
 const EXTRA_IDENTITY_NAMES: Record<string, string> = {
   'dev-019': 'Lead Developer',
@@ -1689,6 +1724,57 @@ export class GameEngine {
     return evaluateEnding(this.state.meters, this.state.breachOccurred, this.getCompany());
   }
 
+  getScorePercentage(): number {
+    if (this.state.mode === 'endless') {
+      if (this.state.decisions.length === 0) return 0;
+      return Math.round((this.state.score / (this.state.decisions.length * 100)) * 100);
+    }
+    if (this.state.mode === 'campaign') {
+      const campaignFinished =
+        this.state.screen === 'report' ||
+        this.state.screen === 'breach' ||
+        this.getNextPlayableMissionId() === null;
+      if (!campaignFinished) {
+        if (this.state.decisions.length === 0) return 0;
+        return Math.round((this.state.score / (this.state.decisions.length * 100)) * 100);
+      }
+    }
+    const maxScore = this.getMaxPossibleScore();
+    return maxScore > 0 ? Math.round((this.state.score / maxScore) * 100) : 0;
+  }
+
+  getRank(): RankResult {
+    const isEndlessBreach =
+      this.state.mode === 'endless' &&
+      (this.state.endless?.endedReason === 'breach' ||
+        this.state.breachOccurred ||
+        this.state.meters.risk >= 100);
+    const endingId = isEndlessBreach ? 'breach' : this.getEnding().id;
+    return evaluateRank({
+      endingId,
+      scorePercentage: this.getScorePercentage(),
+      companyLevel: this.getCompany().level,
+      decisionsCount: this.state.decisions.length,
+    });
+  }
+
+  getBadges(): BadgeResult[] {
+    return evaluateBadges({
+      decisions: this.state.decisions,
+      missionRequestIds: {
+        mission1: this.getMission(1)?.requestIds ?? [],
+        mission3: this.getMission(4)?.requestIds ?? [],
+        mission7: this.getMission(7)?.requestIds ?? [],
+        mission12: this.getMission(12)?.requestIds ?? [],
+      },
+      unreliableRequestIds: UNRELIABLE_SENTRY_REQUEST_IDS,
+    });
+  }
+
+  getEarnedBadges(): BadgeResult[] {
+    return this.getBadges().filter((b) => b.earned);
+  }
+
   getEarnedSkills(): string[] {
     return getEarnedSkills(this.state.decisions, this.state.policyLog);
   }
@@ -1723,6 +1809,9 @@ export class GameEngine {
     const company = this.getCompany();
     const meters = this.state.meters;
     const ending = this.getEnding();
+    const rank = this.getRank();
+    const badges = this.getBadges();
+    const earnedBadgesCount = badges.filter((b) => b.earned).length;
     const stats = this.getReportStats();
     const skills = this.getEarnedSkills();
     const maxScore = this.getMaxPossibleScore();
@@ -1759,6 +1848,7 @@ export class GameEngine {
             : 'Campaign (Weeks 1 to 5)'
     }\n`;
     md += `- **Ending:** ${ending.title} (${ending.verdictTag}) - ${ending.description}\n`;
+    md += `- **Lead Rank:** ${rank.title} (Tier ${rank.tier} of 5) - ${rank.description}\n`;
     md +=
       this.state.mode === 'endless'
         ? `- **Final Score:** ${this.state.score}\n`
@@ -1769,9 +1859,21 @@ export class GameEngine {
     md += `- **Clues Checked:** ${stats.evidenceRate}% (${stats.checkedEvCount}/${stats.totalDecisions})\n`;
     md += `- **Caught Misled Sentry:** ${stats.sentryCaughtCount}/${stats.unreliableTotal}\n`;
     if (this.state.mode === 'campaign') {
+      md += `- **Session Badges Earned:** ${earnedBadgesCount}/${badges.length} (in-session only)\n`;
       md += `- **Credits Left:** ${this.state.budgetCredits}\n`;
     }
     md += `\n`;
+
+    if (this.state.mode === 'campaign') {
+      md += `## Session Badges\n\n`;
+      md += `Earned ${earnedBadgesCount} of ${badges.length} badges in this session (not saved to browser storage):\n\n`;
+      for (const badge of badges) {
+        const mark = badge.earned ? 'x' : ' ';
+        const statusText = badge.earned ? 'Earned' : 'Not earned';
+        md += `- [${mark}] **${badge.title}** (${statusText}, ${badge.progressLabel}): ${badge.description}\n`;
+      }
+      md += `\n`;
+    }
 
     if (this.state.ownedControls.length > 0) {
       md += `## Security Tools Bought\n\n`;

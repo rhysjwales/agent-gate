@@ -6753,3 +6753,346 @@ button:disabled:active,
     white-space: normal;
   }
 }
+
+/* ==========================================================================
+   LEAD RANKS & SESSION BADGES (Command Centre Strip & Final Reports)
+   ========================================================================== */
+
+.rank-badges-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 0.85rem 1rem;
+}
+
+.rank-strip-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+}
+
+.rank-strip-rank {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
+}
+
+.rank-strip-kicker {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-muted);
+}
+
+.rank-strip-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.rank-strip-name {
+  font-family: var(--font-heading);
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.rank-strip-name.rank-tone-top,
+.rank-strip-name.rank-tone-good {
+  color: var(--color-trust);
+}
+
+.rank-strip-name.rank-tone-mixed {
+  color: var(--color-accent-bright);
+}
+
+.rank-strip-name.rank-tone-warn {
+  color: var(--color-friction);
+}
+
+.rank-strip-name.rank-tone-breach {
+  color: var(--color-risk);
+}
+
+.rank-tier-chip,
+.badge-count-chip {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.15rem 0.5rem;
+  border-radius: var(--game-radius-pill);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface-code);
+  color: var(--color-text-soft);
+  white-space: nowrap;
+}
+
+.rank-strip-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.rank-session-note,
+.rank-session-summary {
+  font-size: 0.72rem;
+  color: var(--color-text-muted);
+}
+
+.badge-strip-list {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.42rem;
+}
+
+.badge-strip-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.58rem;
+  border-radius: var(--game-radius-pill);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-code);
+  color: var(--color-text-soft);
+  font-size: 0.78rem;
+  line-height: 1.25;
+  max-width: 100%;
+}
+
+.badge-strip-pill.status-earned {
+  border-color: var(--color-trust-border);
+  background: var(--color-trust-bg);
+  color: var(--color-text);
+}
+
+.badge-strip-pill.status-in-progress {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-bg);
+  color: var(--color-text);
+}
+
+.badge-strip-pill.status-missed {
+  opacity: 0.72;
+}
+
+.badge-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.badge-strip-name {
+  font-weight: 600;
+}
+
+.badge-strip-progress {
+  font-size: 0.68rem;
+  color: var(--color-text-muted);
+}
+
+.badge-strip-pill.status-earned .badge-strip-progress {
+  color: var(--color-trust);
+  font-weight: 700;
+}
+
+/* Inline Rank Pill on Report Heroes (Campaign, Recruiter, Daily, Endless) */
+.rank-inline-pill {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.35rem 0 0.25rem;
+  padding: 0.28rem 0.65rem;
+  border-radius: var(--game-radius-pill);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface-code);
+  width: fit-content;
+  max-width: 100%;
+}
+
+.rank-inline-pill.rank-tone-top,
+.rank-inline-pill.rank-tone-good {
+  border-color: var(--color-trust-border);
+  background: var(--color-trust-bg);
+}
+
+.rank-inline-pill.rank-tone-mixed {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-bg);
+}
+
+.rank-inline-pill.rank-tone-warn {
+  border-color: var(--color-friction-border);
+  background: var(--color-friction-bg);
+}
+
+.rank-inline-pill.rank-tone-breach {
+  border-color: var(--color-risk-border);
+  background: var(--color-risk-bg);
+}
+
+.rank-inline-label {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-muted);
+}
+
+.rank-inline-title {
+  font-family: var(--font-heading);
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.rank-inline-tier {
+  font-size: 0.7rem;
+  color: var(--color-text-muted);
+}
+
+/* Final Board Report: Rank Summary & Badge Cards */
+.rank-badges-report {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.rank-summary-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--color-accent);
+  background: var(--color-surface-code);
+}
+
+.rank-summary-box.rank-tone-top,
+.rank-summary-box.rank-tone-good {
+  border-left-color: var(--color-trust);
+}
+
+.rank-summary-box.rank-tone-warn {
+  border-left-color: var(--color-friction);
+}
+
+.rank-summary-box.rank-tone-breach {
+  border-left-color: var(--color-risk);
+}
+
+.rank-summary-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+}
+
+.rank-summary-title {
+  font-size: 1.15rem;
+  color: var(--color-text);
+}
+
+.rank-summary-basis {
+  font-size: 0.74rem;
+  color: var(--color-text-muted);
+}
+
+.badge-report-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.7rem;
+}
+
+.badge-report-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+  padding: 0.8rem 0.9rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-code);
+  min-width: 0;
+}
+
+.badge-report-card.is-earned {
+  border-color: var(--color-trust-border);
+  background: var(--color-trust-bg);
+}
+
+.badge-report-card.is-unearned {
+  opacity: 0.82;
+}
+
+.badge-report-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+}
+
+.badge-report-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.badge-report-title {
+  font-size: 0.94rem;
+  color: var(--color-text);
+}
+
+.badge-status-pill {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 0.14rem 0.48rem;
+  border-radius: var(--game-radius-pill);
+  border: 1px solid var(--color-border);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.badge-status-pill.earned {
+  border-color: var(--color-trust-border);
+  background: var(--color-surface-raised);
+  color: var(--color-trust);
+}
+
+.badge-status-pill.unearned {
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+}
+
+.badge-report-desc {
+  font-size: 0.83rem;
+  color: var(--color-text-soft);
+  line-height: 1.42;
+}
+
+.badge-report-progress {
+  font-size: 0.72rem;
+  color: var(--color-text-muted);
+  margin-top: auto;
+}
+
+@media (max-width: 480px) {
+  .rank-badges-strip {
+    padding: 0.75rem;
+  }
+  .badge-strip-pill {
+    font-size: 0.74rem;
+    padding: 0.24rem 0.5rem;
+  }
+  .badge-report-grid {
+    grid-template-columns: 1fr;
+  }
+}
