@@ -183,7 +183,7 @@ export const SAMPLE_UK_SME_PROMPT = `Hi AI assistant, please draft a short incid
    - Tenant ID: a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d
    - Service Principal Object ID: 11111111-aaaa-4111-8111-111111111111
    - Source firewall IP: 198.51.100.42 -> internal jump host 10.24.8.15
-   - Leaked OpenAI key found in test script: sk-proj-9a8b7c6d5e4f3a2b1c0d9e8f7a6b
+   - Leaked OpenAI key found in test script: sk-proj-[REDACTED-SAMPLE]
    - Legacy GitHub PAT: ghp_[REDACTED-SAMPLE]
    - AWS IAM key from CI log: AKIA[EXAMPLE-KEY]
    - Bearer token fragment: eyJ[REDACTED-SAMPLE].payload.signature
